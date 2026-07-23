@@ -1,6 +1,8 @@
 # @liyang8246/solid-attr-forward
 
-Vite plugin for SolidJS that automatically forwards `class` and `style` attributes from parent components to child components' root elements — similar to Vue's `inheritAttrs`.
+Vite plugin for SolidJS that automatically forwards `class` and `style` from parent components to child components' root DOM element — similar to Vue's `inheritAttrs`.
+
+**Only `class` and `style` are forwarded.** Non-DOM roots (components, Fragments) throw compile-time errors so you know immediately.
 
 ## Problem
 
@@ -22,7 +24,7 @@ function Card(props) {
 
 ## Solution
 
-This plugin transforms component definitions at compile time (before Solid's JSX compiler runs), automatically merging `props.class` and `props.style` onto the root element:
+This plugin transforms component definitions at compile time (before Solid's JSX compiler runs), automatically merging `props.class` and `props.style` onto the root DOM element:
 
 ```tsx
 // After plugin transform — automatic forwarding
@@ -36,6 +38,23 @@ function Card(props) {
 
 // Parent just works — no child changes needed
 <Card class="highlight" style={{ color: 'red' }} />
+```
+
+### Merge behavior
+
+- **class**: `props.class` is **appended after** the original class string.
+  `class="card"` + `props.class="highlight"` → `"card highlight"`
+- **style**: `props.style` is **merged** with the original. Same-named properties are **overridden** by incoming.
+  `style={{ color: 'red' }}` + `props.style={{ color: 'blue' }}` → `{ color: 'blue' }`
+
+### Non-DOM roots throw
+
+If a component returns a non-DOM root (a capitalized component like `<Show>`, `<For>`, `<Portal>`, or a `<>...</>` Fragment), the plugin throws a descriptive compile-time error:
+
+```
+[solid-attr-forward] Component "Card" has non-DOM root element(s): <Show>.
+class/style can only be forwarded to DOM elements (lowercase tags like <div>, <span>).
+Restructure the component to return a DOM element, or manually forward props.class/props.style.
 ```
 
 ## Install
@@ -57,15 +76,6 @@ export default defineConfig({
     solidAttrForward(), // must come before solid()
     solid(),
   ],
-})
-```
-
-### Options
-
-```ts
-solidAttrForward({
-  /** Attributes to forward (default: ['class', 'style']) */
-  attributes: ['class', 'style'],
 })
 ```
 

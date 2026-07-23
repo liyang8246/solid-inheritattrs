@@ -1,18 +1,10 @@
 import type { Plugin } from 'vite'
-import type { SolidAttrForwardBabelOptions } from './babel-plugin'
 import { transformSync } from '@babel/core'
 import solidAttrForwardBabelPlugin from './babel-plugin'
 
 export { mergeClass, mergeStyle } from './runtime'
 
-export interface SolidAttrForwardOptions {
-  /** Attributes to forward (default: ['class', 'style']) */
-  attributes?: Array<'class' | 'style'>
-}
-
-export function solidAttrForward(options: SolidAttrForwardOptions = {}): Plugin {
-  const { attributes = ['class', 'style'] as Array<'class' | 'style'> } = options
-
+export function solidAttrForward(): Plugin {
   return {
     name: 'solid-attr-forward',
     enforce: 'pre',
@@ -23,9 +15,7 @@ export function solidAttrForward(options: SolidAttrForwardOptions = {}): Plugin 
       const isTSX = id.endsWith('.tsx') || id.endsWith('.ts')
 
       const result = transformSync(code, {
-        plugins: [
-          [solidAttrForwardBabelPlugin, { attributes } satisfies SolidAttrForwardBabelOptions],
-        ],
+        plugins: [solidAttrForwardBabelPlugin],
         parserOpts: {
           plugins: ['jsx', ...(isTSX ? (['typescript'] as const) : [])],
         },
