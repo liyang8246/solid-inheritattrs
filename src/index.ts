@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite'
+import type {} from 'solid-js'
 import { transformSync } from '@babel/core'
 import solidInheritAttrsBabelPlugin from './babel-plugin'
 
@@ -17,7 +18,7 @@ declare module 'solid-js' {
   namespace JSX {
     interface IntrinsicAttributes {
       class?: string
-      style?: string | CSSProperties
+      style?: string | Record<string, string | number>
     }
   }
 }
