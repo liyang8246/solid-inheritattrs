@@ -57,6 +57,31 @@ class/style can only be forwarded to DOM elements (lowercase tags like <div>, <s
 Restructure the component to return a DOM element, or manually forward props.class/props.style.
 ```
 
+## Compatibility with props utilities
+
+This plugin automatically forwards `props.class` and `props.style` to the root DOM element. Since that work is already handled, **do not** use `splitProps` or `mergeProps` to extract `class`/`style` — it's unnecessary and causes double-counting (the same value gets merged twice).
+
+```tsx
+// ❌ Don't do this — splitProps on class/style is redundant
+function Card(props) {
+  const [local, others] = splitProps(props, ['class', 'style'])
+  return <div class={local.class} style={local.style}>{others.children}</div>
+}
+// Output: mergeClass(local.class, props.class)
+// local.class IS props.class (via splitProps proxy) → "highlight highlight"
+
+// ✅ Do this — let the plugin handle it
+function Card(props) {
+  const [local, others] = splitProps(props, ['onClick', 'disabled']) // other props are fine
+  return <div class="base">{others.children}</div>
+}
+// Output: mergeClass("base", props.class) → "base highlight"
+```
+
+The same applies to `mergeProps`, [`@solid-primitives/props`](https://www.npmjs.com/package/@solid-primitives/props) `combineProps`, and [`@solid-primitives/destructure`](https://www.npmjs.com/package/@solid-primitives/destructure) — none of these should be used to manage `class`/`style` in components covered by this plugin.
+
+[`solid-undestructure`](https://github.com/microdev1/solid-undestructure) is fully compatible: it rewrites destructured `class`/`style` back to `_props.class`/`_props.style`, which triggers the plugin's skip rule (already forwarded), so no double transform occurs.
+
 ## Install
 
 ```bash
