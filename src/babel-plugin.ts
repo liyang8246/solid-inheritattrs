@@ -1,5 +1,7 @@
 import type { PluginObj, PluginPass } from '@babel/core'
 import { types as t } from '@babel/core'
+import { hasSpreadAttribute, transformAttribute } from './attribute'
+import { findRootJSXElements } from './collect'
 
 const RUNTIME_SPECIFIER = '@liyang8246/solid-attr-forward/runtime'
 const ATTRIBUTES = ['class', 'style'] as const
@@ -9,12 +11,6 @@ interface State extends PluginPass {
   mergeStyleId?: t.Identifier
   transformed?: boolean
   runtimeImported?: boolean
-}
-
-interface RootCollection {
-  domElements: t.JSXElement[]
-  nonDomTags: string[]
-  hasFragment: boolean
 }
 
 export default function solidAttrForwardBabelPlugin(): PluginObj<State> {
@@ -118,85 +114,13 @@ function transformComponent(path: any, state: State, throwOnNonDOM: boolean): bo
       if (!helperId)
         continue
 
-      if (transformAttribute(element, attr, propsName, helperId)) {
+      if (transformAttribute(element, attr, propsName, helperId, path.scope)) {
         transformed = true
       }
     }
   }
 
   return transformed
-}
-
-function findRootJSXElements(node: any): RootCollection {
-  const collection: RootCollection = { domElements: [], nonDomTags: [], hasFragment: false }
-
-  if (t.isArrowFunctionExpression(node) && !t.isBlockStatement(node.body)) {
-    collectJSXFromNode(node.body, collection)
-    return collection
-  }
-
-  if (t.isBlockStatement(node.body)) {
-    for (const stmt of node.body.body) {
-      if (t.isReturnStatement(stmt) && stmt.argument) {
-        collectJSXFromNode(stmt.argument, collection)
-      }
-    }
-  }
-
-  return collection
-}
-
-function collectJSXFromNode(node: any, collection: RootCollection): void {
-  if (t.isJSXElement(node)) {
-    if (isDOMElement(node)) {
-      collection.domElements.push(node)
-    }
-    else {
-      collection.nonDomTags.push(getJSXTagName(node))
-    }
-    return
-  }
-
-  if (t.isJSXFragment(node)) {
-    collection.hasFragment = true
-    return
-  }
-
-  if (t.isConditionalExpression(node)) {
-    collectJSXFromNode(node.consequent, collection)
-    collectJSXFromNode(node.alternate, collection)
-    return
-  }
-
-  if (t.isLogicalExpression(node)) {
-    collectJSXFromNode(node.right, collection)
-  }
-}
-
-function isDOMElement(element: t.JSXElement): boolean {
-  const name = element.openingElement.name
-  if (t.isJSXIdentifier(name)) {
-    return /^[a-z]/.test(name.name)
-  }
-  return false
-}
-
-function getJSXTagName(element: t.JSXElement): string {
-  const name = element.openingElement.name
-  if (t.isJSXIdentifier(name)) {
-    return name.name
-  }
-  if (t.isJSXMemberExpression(name)) {
-    const parts: string[] = []
-    let current: any = name
-    while (t.isJSXMemberExpression(current)) {
-      parts.unshift((current.property as t.JSXIdentifier).name)
-      current = current.object
-    }
-    parts.unshift((current as t.JSXIdentifier).name)
-    return parts.join('.')
-  }
-  return 'unknown'
 }
 
 function isTopLevelFunction(path: any): boolean {
@@ -235,99 +159,4 @@ function getComponentName(path: any): string {
     return 'default export'
   }
   return 'anonymous component'
-}
-
-function hasSpreadAttribute(element: t.JSXElement): boolean {
-  return element.openingElement.attributes.some(attr => t.isJSXSpreadAttribute(attr))
-}
-
-function transformAttribute(
-  element: t.JSXElement,
-  attrName: string,
-  propsName: string,
-  helperId: t.Identifier,
-): boolean {
-  const opening = element.openingElement
-  const propsRef = t.memberExpression(t.identifier(propsName), t.identifier(attrName))
-
-  let existingAttr: t.JSXAttribute | undefined
-  for (const attr of opening.attributes) {
-    if (t.isJSXAttribute(attr) && t.isJSXIdentifier(attr.name) && attr.name.name === attrName) {
-      existingAttr = attr
-      break
-    }
-  }
-
-  if (existingAttr) {
-    if (existingAttr.value && containsMemberAccess(existingAttr.value, propsName, attrName)) {
-      return false
-    }
-
-    let existingExpr: t.Expression
-    const value = existingAttr.value
-
-    if (value == null) {
-      existingExpr = t.booleanLiteral(true)
-    }
-    else if (t.isJSXExpressionContainer(value)) {
-      existingExpr = value.expression as t.Expression
-    }
-    else if (t.isStringLiteral(value)) {
-      existingExpr = value
-    }
-    else {
-      return false
-    }
-
-    existingAttr.value = t.jsxExpressionContainer(
-      t.callExpression(helperId, [existingExpr, propsRef]),
-    )
-  }
-  else {
-    opening.attributes.push(
-      t.jsxAttribute(
-        t.jsxIdentifier(attrName),
-        t.jsxExpressionContainer(
-          t.callExpression(helperId, [t.nullLiteral(), propsRef]),
-        ),
-      ),
-    )
-  }
-
-  return true
-}
-
-function containsMemberAccess(node: any, objectName: string, propertyName: string): boolean {
-  if (!node)
-    return false
-
-  if (
-    t.isMemberExpression(node)
-    && !node.computed
-    && t.isIdentifier(node.object)
-    && node.object.name === objectName
-    && t.isIdentifier(node.property)
-    && node.property.name === propertyName
-  ) {
-    return true
-  }
-
-  const keys = t.VISITOR_KEYS[node.type] ?? []
-  for (const key of keys) {
-    const child = (node as any)[key]
-    if (Array.isArray(child)) {
-      for (const item of child) {
-        if (item && typeof item.type === 'string') {
-          if (containsMemberAccess(item, objectName, propertyName))
-            return true
-        }
-      }
-    }
-    else if (child && typeof child.type === 'string') {
-      if (containsMemberAccess(child, objectName, propertyName))
-        return true
-    }
-  }
-
-  return false
 }
