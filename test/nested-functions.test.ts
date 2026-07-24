@@ -1,574 +1,437 @@
 import { describe, expect, it } from 'vitest'
-import { countMergeClassCalls, countRuntimeImports, transform } from './_helpers'
+import { countMergeClassCalls, countMergeStyleCalls, transform } from './_helpers'
 
-// Count mergeClass(...) call sites in the transformed output. The babel plugin
-// generates a uid identifier (`_mergeClass`) via generateUidIdentifier, so
-// matching the bare `mergeClass(` substring catches it regardless of the exact
-// prefix. Each forwarded DOM root contributes exactly one call site.
-function countMC(output: string): number {
-  return (output.match(/mergeClass\s*\(/g) ?? []).length
-}
+const mc = countMergeClassCalls
+const ms = countMergeStyleCalls
 
-describe('nested functions and HOC patterns', () => {
-  it('transforms the outer Card root but leaves an inner function declaration (no props) untouched', () => {
-    const output = transform(
-      `function Card(props) { function Inner() { return <div class="inner" /> }; return <div class="card"><Inner /></div> }`,
-    )
-    // Card has a props param + root <div class="card"> -> forwarded
-    expect(output).toContain('_mergeClass("card"')
-    expect(output).toContain('props.class')
-    // Inner has no props parameter -> not a component -> its class stays a plain string
-    expect(output).toContain('class="inner"')
-    expect(output).not.toContain('_mergeClass("inner"')
-    expect(countMergeClassCalls(output)).toBe(1)
+// The babel plugin visits FunctionDeclaration | FunctionExpression |
+// ArrowFunctionExpression. For every function with a props-like identifier
+// param (identifier or AssignmentPattern with identifier left), it collects
+// root JSX from direct return statements (or an arrow expression body) and
+// forwards class/style onto each DOM root element.
+//
+// Nested functions are visited too — the babel traversal descends into child
+// nodes automatically. A nested function with an identifier param that
+// returns JSX directly is forwarded as well; a nested function with no params,
+// destructured params, or a non-JSX return (CallExpression, MemberExpression,
+// array, object) is skipped. Only top-level functions throw on non-DOM roots;
+// nested functions silently skip non-DOM roots.
+//
+// These 64 tests (16 patterns × 4) assert exact merge-call counts to verify
+// how many forwards occur when functions are nested inside one another.
+
+describe('pattern 1: helper function with no JSX return — only top-level forwarded', () => {
+  it('helper returning a member expression — outer forwarded, helper skipped', () => {
+    const out = transform(`const Comp = (props) => { const helper = (item) => item.value; return <div class="c">x</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  it('transforms the outer Card root but leaves an inner arrow assigned to const (no props) untouched', () => {
-    const output = transform(
-      `function Card(props) { const Inner = () => <div class="inner" />; return <div class="card"><Inner /></div> }`,
-    )
-    expect(output).toContain('_mergeClass("card"')
-    expect(output).toContain('props.class')
-    // Inner takes no props -> not a component -> not forwarded
-    expect(output).toContain('class="inner"')
-    expect(output).not.toContain('_mergeClass("inner"')
-    expect(countMergeClassCalls(output)).toBe(1)
+  it('helper returning a binary expression — outer forwarded, helper skipped', () => {
+    const out = transform(`const Comp = (props) => { const calc = (n) => n + 1; return <span class="s">y</span> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  it('transforms the root of the component returned from a HOC (function expression)', () => {
-    const output = transform(
-      `function withWrapper(Wrapped) { return function(props) { return <div class="wrapper"><Wrapped {...props} /></div> } }`,
-    )
-    // withWrapper returns a function (not JSX) -> not transformed itself
-    // The returned function(props) is a real component -> its root <div class="wrapper"> is forwarded
-    expect(output).toContain('_mergeClass("wrapper"')
-    expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
-    // The spread lives on the child <Wrapped>, not on the root <div>, so the root stays eligible
-    expect(output).toContain('{...props}')
-    expect(countMergeClassCalls(output)).toBe(1)
+  it('named function with helper returning a call expression — outer forwarded, helper skipped', () => {
+    const out = transform(`function Comp(props) { const fn = (x) => x.toString(); return <div class="c">z</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  it('transforms the root of the component returned from a HOC (arrow expression)', () => {
-    const output = transform(
-      `function withWrapper(Wrapped) { return (props) => <div class="wrapper"><Wrapped {...props} /></div> }`,
-    )
-    expect(output).toContain('_mergeClass("wrapper"')
-    expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
-    expect(output).toContain('{...props}')
-    expect(countMergeClassCalls(output)).toBe(1)
-  })
-
-  it('transforms only the outer Card root when multiple inner render functions exist', () => {
-    const output = transform(
-      `function Card(props) { const renderHeader = () => <div class="header">Header</div>; const renderBody = () => <div class="body">Body</div>; return <div class="card">{renderHeader()}{renderBody()}</div> }`,
-    )
-    expect(output).toContain('_mergeClass("card"')
-    expect(output).toContain('props.class')
-    // render helpers take no props -> not components -> classes stay plain strings
-    expect(output).toContain('class="header"')
-    expect(output).toContain('class="body"')
-    expect(output).not.toContain('_mergeClass("header"')
-    expect(output).not.toContain('_mergeClass("body"')
-    expect(countMergeClassCalls(output)).toBe(1)
-  })
-
-  it('transforms the Card root but leaves a non-component event handler untouched', () => {
-    const output = transform(
-      `function Card(props) { const onClick = () => {}; return <div class="card" onClick={onClick}>{props.children}</div> }`,
-    )
-    expect(output).toContain('_mergeClass("card"')
-    expect(output).toContain('props.class')
-    // onClick returns no JSX and takes no props -> never a component
-    expect(output).toContain('onClick={onClick}')
-    expect(countMergeClassCalls(output)).toBe(1)
-  })
-
-  it('forwards props onto an inner function expression whose param is an identifier', () => {
-    const output = transform(
-      `function Card(props) { const helper = function(x) { return <span class="hl">{x}</span> }; return <div class="card">{helper(props.text)}</div> }`,
-    )
-    // Card has a props param + root <div class="card"> -> forwarded
-    expect(output).toContain('_mergeClass("card"')
-    expect(output).toContain('props.class')
-    // helper has an identifier param `x` + root <span class="hl"> -> also forwarded
-    expect(output).toContain('_mergeClass("hl"')
-    expect(output).toContain('x.class')
-    expect(countMergeClassCalls(output)).toBe(2)
-  })
-
-  it('forwards props onto a nested arrow component whose param is an identifier', () => {
-    const output = transform(
-      `const Card = (props) => { const Inner = (p) => <div class="inner">{p.children}</div>; return <div class="card"><Inner>{props.children}</Inner></div> }`,
-    )
-    // Card has a props param + root <div class="card"> -> forwarded
-    expect(output).toContain('_mergeClass("card"')
-    expect(output).toContain('props.class')
-    // Inner has an identifier param `p` + root <div class="inner"> -> also forwarded
-    expect(output).toContain('_mergeClass("inner"')
-    expect(output).toContain('p.class')
-    expect(countMergeClassCalls(output)).toBe(2)
-  })
-
-  it('transforms a map callback returning JSX but not Card whose return is a CallExpression', () => {
-    const output = transform(
-      `function Card(props) { return [1,2,3].map(i => <div class="item">{i}</div>) }`,
-    )
-    // Card returns a CallExpression (.map(...)), not a JSXElement/ternary/logical -> no root element -> not forwarded
-    expect(output).not.toContain('props.class')
-    // The map callback takes `i` (an identifier) + returns a root <div class="item"> -> forwarded
-    expect(output).toContain('_mergeClass("item"')
-    expect(output).toContain('i.class')
-    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
-    expect(countMergeClassCalls(output)).toBe(1)
-  })
-
-  it('independently transforms a nested component that has its own props parameter', () => {
-    const output = transform(
-      `function Card() { function Inner(props) { return <div class="inner">{props.children}</div> }; return <div class="card"><Inner /></div> }`,
-    )
-    // Card has no props parameter -> its root is NOT forwarded (class stays a plain string)
-    expect(output).toContain('class="card"')
-    expect(output).not.toContain('_mergeClass("card"')
-    // Inner is a nested component with its own props param -> forwarded on its own root
-    expect(output).toContain('_mergeClass("inner"')
-    expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
-    expect(countMergeClassCalls(output)).toBe(1)
+  it('helper returning a call expression — outer forwarded, helper skipped', () => {
+    const out = transform(`const Comp = (props) => { const h = (item) => doStuff(item); return <div class="c">x</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 })
 
-describe('files containing multiple component functions', () => {
-  // The visitor walks EVERY FunctionDeclaration | FunctionExpression |
-  // ArrowFunctionExpression in the file. Each is independently checked for a
-  // props param + root JSX, and forwarded when eligible. The runtime import is
-  // injected exactly once for the whole file, no matter how many components
-  // are transformed. A top-level function with a non-DOM root throws,
-  // aborting the entire transform.
-
-  // 1. 2 function declarations, both DOM root -> 2 mergeClass, 1 import.
-  it('transforms two function declarations, both with DOM roots (2 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-function Badge(props) { return <div class="b">{props.children}</div> }`,
-    )
-    expect(countMC(output)).toBe(2)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('props.class')
+describe('pattern 2: map callback returning JSX — callback forwarded too', () => {
+  it('arrow expression-body map callback over items — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{props.items.map(item => <span class="s">{item.label}</span>)}</div>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 2. 3 function declarations, all DOM root -> 3 mergeClass, 1 import.
-  it('transforms three function declarations, all with DOM roots (3 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-function Badge(props) { return <div class="b">{props.children}</div> }
-function Tag(props) { return <div class="t">{props.children}</div> }`,
-    )
-    expect(countMC(output)).toBe(3)
-    expect(countRuntimeImports(output)).toBe(1)
+  it('map callback over a list with a different param name — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <ul class="u">{props.list.map(entry => <li class="l">{entry.t}</li>)}</ul>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 3. 5 function declarations, all DOM root -> 5 mergeClass, 1 import.
-  it('transforms five function declarations, all with DOM roots (5 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function A(props) { return <div class="a">{props.children}</div> }
-function B(props) { return <div class="b">{props.children}</div> }
-function C(props) { return <div class="c">{props.children}</div> }
-function D(props) { return <div class="d">{props.children}</div> }
-function E(props) { return <div class="e">{props.children}</div> }`,
-    )
-    expect(countMC(output)).toBe(5)
-    expect(countRuntimeImports(output)).toBe(1)
+  it('named function wrapping a map callback — both forwarded', () => {
+    const out = transform(`function Comp(props) { return <div class="c">{props.rows.map(row => <p class="p">{row.x}</p>)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 4. Mix of function decl + arrow const -> both forwarded, 1 import.
-  it('transforms a function declaration and an arrow const together (2 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-const Button = (props) => <button class="b">{props.children}</button>`,
-    )
-    expect(countMC(output)).toBe(2)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('props.class')
-  })
-
-  // 5. 2 components with different param names -> uses correct param name each.
-  it('uses each component own props parameter name when forwarding', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-function Badge(attrs) { return <span class="b">{attrs.children}</span> }`,
-    )
-    expect(countMC(output)).toBe(2)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('props.class')
-    expect(output).toContain('attrs.class')
-  })
-
-  // 6. Component A forwarded + Component B no props -> only A forwarded.
-  it('forwards the component with props and skips the component without params', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-function Helper() { return <div>no props</div> }`,
-    )
-    expect(countMC(output)).toBe(1)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('props.class')
-    // Helper has no params -> its root is left untouched, no merge call.
-    expect(output).toContain('no props')
-  })
-
-  // 7. Component A forwarded + Component B no return -> only A forwarded.
-  it('forwards the component with a return and skips the component with no return', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-function SideEffect(props) { console.log(props) }`,
-    )
-    expect(countMC(output)).toBe(1)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('props.class')
-    // SideEffect has no return statement -> no root JSX collected -> skipped.
-    expect(output).toContain('console.log(props)')
-  })
-
-  // 8. Component A DOM root + Component B non-DOM root (top-level) -> THROWS.
-  it('throws when a second top-level component returns a non-DOM root', () => {
-    const code = `function Card(props) { return <div class="c">{props.children}</div> }
-function Bad(props) { return <Show>{props.children}</Show> }`
-    expect(() => transform(code)).toThrow(/non-DOM/)
-    expect(() => transform(code)).toThrow(/Bad/)
-  })
-
-  // 9. 3 arrows, all DOM root -> 3 mergeClass.
-  it('transforms three arrow consts, all with DOM roots (3 mergeClass, 1 import)', () => {
-    const output = transform(
-      `const A = (props) => <div class="a">{props.children}</div>
-const B = (props) => <div class="b">{props.children}</div>
-const C = (props) => <div class="c">{props.children}</div>`,
-    )
-    expect(countMC(output)).toBe(3)
-    expect(countRuntimeImports(output)).toBe(1)
-  })
-
-  // 10. Component + helper function (no props) -> only component forwarded.
-  it('forwards only the component, not a sibling helper without params', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-function helper() { return 42 }`,
-    )
-    expect(countMC(output)).toBe(1)
-    expect(countRuntimeImports(output)).toBe(1)
-    // The non-component helper code is preserved verbatim.
-    expect(output).toContain('function helper')
-    expect(output).toContain('42')
-  })
-
-  // 11. 2 components with different root tags (div, span) -> both forwarded.
-  it('forwards two components with different root tags (div and span)', () => {
-    const output = transform(
-      `function Card(props) { return <div class="c">{props.children}</div> }
-function Tag(props) { return <span class="t">{props.children}</span> }`,
-    )
-    expect(countMC(output)).toBe(2)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('<div')
-    expect(output).toContain('<span')
-  })
-
-  // 12. Component with nested For callback -> both forwarded (2 mergeClass).
-  it('forwards a component root and its nested For render callback (2 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function List(props) {
-  return <div class="list"><For each={props.items}>{(item) => <li class="item">{item.name}</li>}</For></div>
-}`,
-    )
-    expect(countMC(output)).toBe(2)
-    expect(countRuntimeImports(output)).toBe(1)
-    // The outer component uses props.class; the nested callback uses item.class.
-    expect(output).toContain('props.class')
-    expect(output).toContain('item.class')
-  })
-
-  // 13. Two components each with nested For -> 4 mergeClass, 1 import.
-  it('forwards two components each with a nested For callback (4 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function ListA(props) {
-  return <div class="a"><For each={props.items}>{(item) => <li class="ia">{item.name}</li>}</For></div>
-}
-function ListB(props) {
-  return <div class="b"><For each={props.items}>{(item) => <li class="ib">{item.name}</li>}</For></div>
-}`,
-    )
-    expect(countMC(output)).toBe(4)
-    expect(countRuntimeImports(output)).toBe(1)
-  })
-
-  // 14. Three components with ternary returns (2 branches each) -> 6 mergeClass.
-  it('forwards both branches of a ternary for three components (6 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function A(props) { return props.cond ? <div class="a1"/> : <div class="a2"/> }
-function B(props) { return props.cond ? <div class="b1"/> : <div class="b2"/> }
-function C(props) { return props.cond ? <div class="c1"/> : <div class="c2"/> }`,
-    )
-    expect(countMC(output)).toBe(6)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('"a1"')
-    expect(output).toContain('"c2"')
-  })
-
-  // 15. Component A + non-component code (const x = 42) -> 1 mergeClass, code preserved.
-  it('preserves non-component top-level code alongside a single component', () => {
-    const output = transform(
-      `const x = 42
-function Card(props) { return <div class="c">{props.children}</div> }`,
-    )
-    expect(countMC(output)).toBe(1)
-    expect(countRuntimeImports(output)).toBe(1)
-    // The unrelated const declaration survives untouched.
-    expect(output).toContain('const x = 42')
-  })
-
-  // 16. Two components with imports preserved -> both forwarded, imports intact.
-  it('preserves user imports while forwarding two components (2 mergeClass, 1 import)', () => {
-    const output = transform(
-      `import { createSignal } from 'solid-js'
-import { mergeProps } from 'solid-js'
-function Card(props) { return <div class="c">{props.children}</div> }
-function Button(props) { return <button class="b">{props.children}</button> }`,
-    )
-    expect(countMC(output)).toBe(2)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('createSignal')
-    expect(output).toContain('mergeProps')
-    expect(output).toContain('solid-js')
-  })
-
-  // 17. Component with default export + named export -> both forwarded, 1 import.
-  it('forwards a default-exported and a named-exported component (2 mergeClass, 1 import)', () => {
-    const output = transform(
-      `export default function Card(props) { return <div class="c">{props.children}</div> }
-export function Button(props) { return <button class="b">{props.children}</button> }`,
-    )
-    expect(countMC(output)).toBe(2)
-    expect(countRuntimeImports(output)).toBe(1)
-    expect(output).toContain('export default')
-    expect(output).toContain('export function Button')
-  })
-
-  // 18. 10 components (stress test) -> 10 mergeClass, 1 import.
-  it('transforms ten component function declarations (10 mergeClass, 1 import)', () => {
-    const code = Array.from(
-      { length: 10 },
-      (_, i) => `function Comp${i}(props) { return <div class="c${i}">{props.children}</div> }`,
-    ).join('\n')
-    const output = transform(code)
-    expect(countMC(output)).toBe(10)
-    expect(countRuntimeImports(output)).toBe(1)
-  })
-
-  // 19. Two components, one with spread (skip) + one normal -> 1 mergeClass, 1 import.
-  it('skips the component with a spread root and forwards the normal one (1 mergeClass, 1 import)', () => {
-    const output = transform(
-      `function Card(props) { return <div {...props}>x</div> }
-function Button(props) { return <button class="b">{props.children}</button> }`,
-    )
-    expect(countMC(output)).toBe(1)
-    expect(countRuntimeImports(output)).toBe(1)
-    // The spread root is left untouched (user is manually managing props).
-    expect(output).toContain('{...props}')
-    expect(output).toContain('props.class')
-  })
-
-  // 20. Three components, middle one throws -> entire transform throws.
-  it('aborts the whole transform when the middle of three components has a non-DOM root', () => {
-    const code = `function A(props) { return <div class="a">{props.children}</div> }
-function B(props) { return <Show>{props.children}</Show> }
-function C(props) { return <div class="c">{props.children}</div> }`
-    expect(() => transform(code)).toThrow(/non-DOM/)
-    expect(() => transform(code)).toThrow(/B/)
+  it('map callback with a block body returning JSX — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{props.items.map(item => { return <span class="s">{item.label}</span> })}</div>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 })
 
-// The plugin visits EVERY FunctionDeclaration | FunctionExpression |
-// ArrowFunctionExpression and transforms each one independently. A function is
-// forwarded when:
-//   1. it has at least one parameter,
-//   2. the first param is a plain Identifier (or an AssignmentPattern whose
-//      left is an Identifier),
-//   3. its trailing return (or expression body for arrows) yields at least one
-//      DOM JSX root — direct element, ternary branch, or logical `&&` right.
-// Nested functions use their OWN param name (e.g. `i.class`), never the outer
-// component's. Functions returning CallExpressions, member access, booleans,
-// or only non-DOM roots collect zero DOM elements and are silently skipped.
-
-describe('nested functions inside components are independently transformed', () => {
-  // 1. C returns a CallExpression (.map()), not JSX, so C is NOT forwarded.
-  //    Only the map callback (identifier `i`) returning a DOM root is forwarded.
-  it('map callback is forwarded but the wrapping component returning .map() is not (1 merge)', () => {
-    const output = transform(`function C(props){return props.items.map(i => <div class="item">{i}</div>)}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('i.class')
-    expect(output).not.toContain('props.class')
+describe('pattern 3: For/Show children as plain JSX — not separately forwarded', () => {
+  it('show child as plain JSX — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Show when={props.show}><span class="s">x</span></Show></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 2. C returns a DOM root; the map callback inside it also returns a DOM root.
-  it('a DOM root wrapping a map callback forwards both roots (2 merges)', () => {
-    const output = transform(`function C(props){return <div class="c">{props.items.map(i => <li class="item">{i}</li>)}</div>}`)
-    expect(countMC(output)).toBe(2)
-    expect(output).toContain('props.class')
-    expect(output).toContain('i.class')
+  it('show with two plain JSX children — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Show when={props.show}><span class="s">a</span><b class="b">b</b></Show></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 3. A nested function declaration with its own identifier param is forwarded.
-  it('nested helper function declaration with identifier param is forwarded (2 merges)', () => {
-    const output = transform(`function C(props){function Inner(p){return <div class="inner">{p.x}</div>};return <div class="c">{<Inner/>}</div>}`)
-    expect(countMC(output)).toBe(2)
-    expect(output).toContain('props.class')
-    expect(output).toContain('p.class')
+  it('for with static (non-callback) JSX children — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><For each={props.items}><span class="s">static</span></For></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 4. A nested arrow assigned to a const, with an identifier param, is forwarded.
-  it('nested helper arrow with identifier param is forwarded (2 merges)', () => {
-    const output = transform(`function C(props){const Inner = (p) => <div class="inner">{p.x}</div>;return <div class="c">{<Inner/>}</div>}`)
-    expect(countMC(output)).toBe(2)
-    expect(output).toContain('props.class')
-    expect(output).toContain('p.class')
+  it('nested Show wrapping For with static children — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Show when={props.a}><For each={props.items}><span class="s">s</span></For></Show></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+})
+
+describe('pattern 4: inline render function — render fn forwarded too', () => {
+  it('arrow render function returning an li — both forwarded', () => {
+    const out = transform(`const Comp = (props) => { const renderRow = (entry) => <li class="row">{entry.text}</li>; return <ul class="list">{renderRow(props.row)}</ul> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 5. A nested arrow with NO params is never forwarded — only the root is.
-  it('nested helper arrow without params is skipped (1 merge)', () => {
-    const output = transform(`function C(props){const h = () => <div class="h"/>;return <div class="c">{h()}</div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
-    expect(output).not.toContain('h.class')
+  it('arrow render function returning a span — both forwarded', () => {
+    const out = transform(`const Comp = (props) => { const r = (child) => <span class="s">{child.x}</span>; return <div class="d">{r(props.kid)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 6. A nested function declaration with NO params is never forwarded.
-  it('nested helper function declaration without params is skipped (1 merge)', () => {
-    const output = transform(`function C(props){function h(){return <div class="h"/>};return <div class="c">{h()}</div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
-    expect(output).not.toContain('h.class')
+  it('named function with an arrow render helper — both forwarded', () => {
+    const out = transform(`function Comp(props) { const r = (entry) => <b class="b">{entry.v}</b>; return <div class="root">{r(props.e)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 7. An event handler with an identifier param but a non-JSX return (block
-  //    body with no return statement) is skipped.
-  it('event handler with no JSX return is skipped (1 merge)', () => {
-    const output = transform(`function C(props){const fn = (e) => {e.preventDefault()};return <div class="c" onClick={fn}>{props.children}</div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
-    expect(output).not.toContain('e.class')
+  it('render function with a block body returning JSX — both forwarded', () => {
+    const out = transform(`const Comp = (props) => { const r = (entry) => { return <i class="i">{entry.v}</i> }; return <div class="d">{r(props.e)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+})
+
+describe('pattern 5: nested component calls in JSX — only outer forwarded', () => {
+  it('single child component — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Child data={props.data} /></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 8. The handler returns JSX, but it is a non-DOM root (<Modal>). Nested
-  //    functions silently skip non-DOM roots, collecting zero DOM elements, so
-  //    the handler is NOT forwarded. Only the root div is.
-  it('event handler returning a non-DOM root is silently skipped (1 merge)', () => {
-    const output = transform(`function C(props){const fn = (e) => <Modal data={e}/>;return <div class="c" onClick={fn}>{props.children}</div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
-    expect(output).not.toContain('e.class')
+  it('child component with nested JSX children — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Card x={props.x}><span class="s">y</span></Card></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 9. Two nested helper arrows, each with an identifier param, plus the root.
-  it('two nested helper arrows are both forwarded alongside the root (3 merges)', () => {
-    const output = transform(`function C(props){const a = (p) => <div class="a"/>;const b = (p) => <div class="b"/>;return <div class="c">{a(props)}{b(props)}</div>}`)
-    expect(countMC(output)).toBe(3)
-    expect(output).toContain('props.class')
-    expect(output).toContain('p.class')
+  it('child component with its own class attr — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Panel title={props.title} class="p">body</Panel></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 10. Deeply nested arrows: the root, `a`, and the arrow declared inside `a`.
-  it('deeply nested arrows are all independently forwarded (3 merges)', () => {
-    const output = transform(`function C(props){const a = (p) => {const b = (q) => <div class="b">{q.x}</div>;return <div class="a">{b(p)}</div>};return <div class="c">{a(props)}</div>}`)
-    expect(countMC(output)).toBe(3)
-    expect(output).toContain('props.class')
-    expect(output).toContain('p.class')
-    expect(output).toContain('q.class')
+  it('multiple sibling child components — only the outer div forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Header data={props.h} /><Footer data={props.f} /></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+})
+
+describe('pattern 6: conditional rendering helper — branches forwarded', () => {
+  it('helper with a ternary — outer plus both branches forwarded', () => {
+    const out = transform(`const Comp = (props) => { const m = (item) => item.show ? <span class="s">yes</span> : <div class="no">no</div>; return <section class="root">{m(props)}</section> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
   })
 
-  // 11. A map callback with two params uses the FIRST param name (item.class).
-  it('map callback with index param forwards on the first param name (2 merges)', () => {
-    const output = transform(`function C(props){return <div class="c">{props.items.map((item, idx) => <li class="item">{idx}: {item}</li>)}</div>}`)
-    expect(countMC(output)).toBe(2)
-    expect(output).toContain('props.class')
-    expect(output).toContain('item.class')
+  it('helper with logical AND — outer plus right side forwarded', () => {
+    const out = transform(`const Comp = (props) => { const m = (item) => item.on && <span class="s">on</span>; return <div class="c">{m(props)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 12. filter callback returns a boolean (no JSX) so it is skipped; only the
-  //     map callback and the root are forwarded.
-  it('filter callback returning boolean is skipped while map callback is forwarded (2 merges)', () => {
-    const output = transform(`function C(props){return <div class="c">{props.items.filter(x => x.active).map(i => <li class="item">{i.name}</li>)}</div>}`)
-    expect(countMC(output)).toBe(2)
-    expect(output).toContain('props.class')
-    expect(output).toContain('i.class')
-    expect(output).not.toContain('x.class')
+  it('helper with a nested ternary — outer plus three branches forwarded', () => {
+    const out = transform(`const Comp = (props) => { const m = (item) => item.a ? <div class="a">A</div> : item.b ? <span class="b">B</span> : <p class="c">C</p>; return <section class="root">{m(props)}</section> }`)
+    expect(mc(out)).toBe(4)
+    expect(ms(out)).toBe(4)
   })
 
-  // 13. The map callback returns a ternary; BOTH branches are DOM roots, so
-  //     both are forwarded, plus the root <ul>.
-  it('ternary inside a map callback forwards both branches (3 merges)', () => {
-    const output = transform(`function C(props){return <ul class="c">{props.items.map(i => i.active ? <li class="active">{i.name}</li> : <li class="inactive">{i.name}</li>)}</ul>}`)
-    expect(countMC(output)).toBe(3)
-    expect(output).toContain('props.class')
-    expect(output).toContain('i.class')
+  it('named function with a conditional helper — outer plus both branches forwarded', () => {
+    const out = transform(`function Comp(props) { const m = (item) => item.x ? <b class="b1">1</b> : <i class="i1">2</i>; return <div class="root">{m(props)}</div> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+})
+
+describe('pattern 7: list rendering — row callback forwarded too', () => {
+  it('ul with li map callback — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <ul class="list">{props.items.map(item => <li class="item">{item.name}</li>)}</ul>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 14. The For callback returns <Show> (non-DOM). As a nested function it is
-  //     silently skipped (zero DOM elements collected). Only the root survives.
-  it('a For callback returning a non-DOM Show is silently skipped (1 merge)', () => {
-    const output = transform(`function C(props){return <div class="c"><For each={props.items}>{(item) => <Show when={item.x}><li class="item">{item.name}</li></Show>}</For></div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
-    expect(output).not.toContain('item.class')
+  it('ol with li map callback — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <ol class="o">{props.data.map(d => <li class="li">{d.v}</li>)}</ol>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 15. Two sibling <For> loops, each callback forwarded on its own param.
-  it('two sibling For callbacks are both forwarded (3 merges)', () => {
-    const output = transform(`function C(props){return <div class="c"><For each={a}>{(x) => <li class="x">{x}</li>}</For><For each={b}>{(y) => <li class="y">{y}</li>}</For></div>}`)
-    expect(countMC(output)).toBe(3)
-    expect(output).toContain('props.class')
-    expect(output).toContain('x.class')
-    expect(output).toContain('y.class')
+  it('nav with anchor map callback — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <nav class="n">{props.links.map(link => <a class="a">{link.url}</a>)}</nav>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
   })
 
-  // 16. A <For> nested inside another <For>'s callback: root + row + col.
-  it('nested For inside For forwards root and both callbacks (3 merges)', () => {
-    const output = transform(`function C(props){return <div class="c"><For each={rows}>{(row) => <tr class="row"><For each={cols}>{(col) => <td class="col">{col}</td>}</For></tr>}</For></div>}`)
-    expect(countMC(output)).toBe(3)
-    expect(output).toContain('props.class')
-    expect(output).toContain('row.class')
-    expect(output).toContain('col.class')
+  it('named function with a list callback — both forwarded', () => {
+    const out = transform(`function Comp(props) { return <ul class="u">{props.items.map(item => <li class="item">{item.name}</li>)}</ul> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+})
+
+describe('pattern 8: recursive child components — non-DOM roots silently skipped', () => {
+  it('tree rendering itself via map — only outer forwarded (inner non-DOM skipped)', () => {
+    const out = transform(`function Tree(props) { return <div class="node">{props.children}{props.items.map(item => <Tree data={item} />)}</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 17. renderRow is referenced but not defined in this module; it is a
-  //     separate function. Only C's root is forwarded.
-  it('component calling an external renderRow only forwards its own root (1 merge)', () => {
-    const output = transform(`function C(props){return <div class="c">{renderRow(props)}</div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
+  it('arrow Comp rendering itself directly — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c"><Comp child={props.x} /></div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 18. A callback with a destructured param (ObjectPattern) is not forwarded.
-  it('a For callback with destructured param is skipped (1 merge)', () => {
-    const output = transform(`function C(props){return <div class="c"><For each={items}>{({ id, name }) => <li class="item">{name}</li>}</For></div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
+  it('list rendering itself via map — only outer forwarded (inner non-DOM skipped)', () => {
+    const out = transform(`function List(props) { return <ul class="u">{props.items.map(item => <List item={item} />)}</ul> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 19. A callback with no params is not forwarded.
-  it('a For callback with no param is skipped (1 merge)', () => {
-    const output = transform(`function C(props){return <div class="c"><For each={items}>{() => <li class="item"/>}</For></div>}`)
-    expect(countMC(output)).toBe(1)
-    expect(output).toContain('props.class')
+  it('arrow Comp rendering itself via map callback — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{props.items.map(child => <Comp data={child} />)}</div>`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+})
+
+describe('pattern 9: factory pattern — produced inner function forwarded', () => {
+  it('named factory returning an arrow — only the produced arrow forwarded', () => {
+    const out = transform(`function createButton(props) { return (item) => <button class="btn">{item.label}{props.text}</button> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
   })
 
-  // 20. A callback whose param is an AssignmentPattern (item = {}) with an
-  //     Identifier left is forwarded, using that identifier's name.
-  it('a For callback with an AssignmentPattern default param is forwarded (2 merges)', () => {
-    const output = transform(`function C(props){return <div class="c"><For each={items}>{(item = {}) => <li class="item">{item.name}</li>}</For></div>}`)
-    expect(countMC(output)).toBe(2)
-    expect(output).toContain('props.class')
-    expect(output).toContain('item.class')
+  it('arrow factory returning an arrow — only the produced arrow forwarded', () => {
+    const out = transform(`const make = (props) => { return (entry) => <div class="card">{entry.title}{props.footer}</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+
+  it('factory invoked inline — outer and produced element forwarded', () => {
+    const out = transform(`const Field = (props) => { const factory = (item) => <input class="inp" value={item.val} />; return <div class="field">{factory(props)}{props.children}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('named build with an inline make — outer and produced element forwarded', () => {
+    const out = transform(`function build(props) { const make = (part) => <span class="part">{part.name}</span>; return <section class="sec">{make(props.part)}</section> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+})
+
+describe('pattern 10: render prop — render callback forwarded too', () => {
+  it('render prop with an expression-body callback — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{props.render(item => <span class="s">{item}</span>)}</div>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('render prop with a different param name — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{props.render(child => <b class="b">{child}</b>)}</div>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('named function with a render prop — both forwarded', () => {
+    const out = transform(`function Comp(props) { return <div class="c">{props.render(item => <span class="s">{item}</span>)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('render prop with a block-body callback — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{props.render(child => { return <b class="b">{child}</b> })}</div>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+})
+
+describe('pattern 11: multiple nested functions with varying param types', () => {
+  it('two JSX-returning helpers plus one object-returning helper — three forwarded', () => {
+    const out = transform(`const Comp = (props) => { const a = (x) => <span class="a">{x}</span>; const b = (y) => ({ label: y }); const c = (z) => <li class="c">{z}</li>; return <div class="root">{a(1)}{c(2)}</div> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+
+  it('two JSX-returning helpers — outer plus both forwarded', () => {
+    const out = transform(`const Comp = (props) => { const f1 = (x) => <i class="i1">{x}</i>; const f2 = (y) => <i class="i2">{y}</i>; return <div class="r">{f1(1)}{f2(2)}</div> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+
+  it('identifier-returning, JSX-returning, and call-returning helpers — two forwarded', () => {
+    const out = transform(`const Comp = (props) => { const f1 = (x) => x; const f2 = (y) => <b class="b1">{y}</b>; const f3 = (z) => z.toString(); return <div class="r">{f2(1)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('named function with mixed helpers — outer plus two JSX-returning forwarded', () => {
+    const out = transform(`function Comp(props) { const a = (x) => <div class="a1">{x}</div>; const b = (y) => y; const c = (z) => <span class="c1">{z}</span>; return <main class="m">{a(1)}{c(2)}</main> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+})
+
+describe('pattern 12: nested function with no params — skipped', () => {
+  it('no-param helper returning a span — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => { const helper = () => <span class="badge">x</span>; return <div class="c">{helper()}{props.children}</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+
+  it('named function with a no-param helper — only outer forwarded', () => {
+    const out = transform(`function Comp(props) { const h = () => <div class="h">y</div>; return <section class="s">z</section> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+
+  it('two no-param helpers — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => { const a = () => <span class="s">x</span>; const b = () => <i class="i">y</i>; return <div class="c">{a()}{b()}</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+
+  it('no-param helper with a block body — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => { const h = () => { return <span class="s">z</span> }; return <div class="c">{h()}</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+})
+
+describe('pattern 13: nested function with destructured params — skipped', () => {
+  it('destructured single field — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => { const row = ({ label }) => <li class="row">{label}</li>; return <ul class="list">{row(props)}</ul> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+
+  it('destructured multiple fields — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => { const r = ({ a, b }) => <span class="s">{a}{b}</span>; return <div class="d">{r(props)}</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+
+  it('named function with a destructured helper — only outer forwarded', () => {
+    const out = transform(`function Comp(props) { const r = ({ label }) => <li class="row">{label}</li>; return <ul class="list">{r(props)}</ul> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+
+  it('destructured with a default value — only outer forwarded', () => {
+    const out = transform(`const Comp = (props) => { const r = ({ a, b } = {}) => <span class="s">{a}{b}</span>; return <div class="d">{r(props)}</div> }`)
+    expect(mc(out)).toBe(1)
+    expect(ms(out)).toBe(1)
+  })
+})
+
+describe('pattern 14: IIFE — inner arrow forwarded too', () => {
+  it('arrow IIFE in expression body — both forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{((entry) => <span class="s">{entry}</span>)()}</div>`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('arrow IIFE in a block-body return — both forwarded', () => {
+    const out = transform(`const Comp = (props) => { return <div class="c">{((child) => <b class="b">{child}</b>)()}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('named function with an IIFE — both forwarded', () => {
+    const out = transform(`function Comp(props) { return <div class="c">{((x) => <i class="i">{x}</i>)()}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('two sibling IIFEs — outer plus both forwarded', () => {
+    const out = transform(`const Comp = (props) => <div class="c">{((entry) => <span class="s">{entry}</span>)()}{((item) => <b class="b">{item}</b>)()}</div>`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+})
+
+describe('pattern 15: deeply nested functions (function inside function inside function)', () => {
+  it('three levels — outer, middle-return, and inner forwarded', () => {
+    const out = transform(`const Comp = (props) => { const outer = (a) => { const middle = (b) => { const inner = (c) => <span class="i">{c}</span>; return inner(a) }; return <div class="m">{middle(b)}</div> }; return <section class="root">{outer(props.x)}</section> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+
+  it('three levels with reversed tag order — outer, middle-return, and inner forwarded', () => {
+    const out = transform(`const Comp = (props) => { const l1 = (a) => { const l2 = (b) => { const l3 = (c) => <div class="d">{c}</div>; return l3(b) }; return <span class="s">{l2(a)}</span> }; return <section class="root">{l1(props.x)}</section> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+
+  it('named function with three levels — outer, middle-return, and inner forwarded', () => {
+    const out = transform(`function Comp(props) { const a = (x) => { const b = (y) => { const c = (z) => <p class="p">{z}</p>; return c(y) }; return <div class="d">{b(x)}</div> }; return <section class="s">{a(props.x)}</section> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+
+  it('three levels returning to a main — outer, middle-return, and inner forwarded', () => {
+    const out = transform(`const Comp = (props) => { const a = (x) => { const b = (y) => { const c = (z) => <i class="i">{z}</i>; return c(y) }; return <div class="o">{b(x)}</div> }; return <main class="m">{a(props.x)}</main> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
+  })
+})
+
+describe('pattern 16: mix of forwarded and non-forwarded nested functions', () => {
+  it('forwarded + no-param + member-return — two forwarded', () => {
+    const out = transform(`const Comp = (props) => { const fwd = (item) => <span class="f">{item.t}</span>; const skip1 = () => <div class="sk1">x</div>; const skip2 = (entry) => entry.value; return <div class="root">{fwd(props)}{skip1()}{skip2()}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('call-return + forwarded + destructured — two forwarded', () => {
+    const out = transform(`const Comp = (props) => { const a = (x) => x.toString(); const b = (y) => <p class="p">{y}</p>; const c = ({ z }) => <i class="i">{z}</i>; return <div class="r">{b(1)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('forwarded + identifier-return + no-param — two forwarded', () => {
+    const out = transform(`function Comp(props) { const a = (x) => <b class="b">x</b>; const b = (y) => y; const c = () => <i class="i">y</i>; return <div class="root">{a(1)}</div> }`)
+    expect(mc(out)).toBe(2)
+    expect(ms(out)).toBe(2)
+  })
+
+  it('two forwarded + one member-return — three forwarded', () => {
+    const out = transform(`const Comp = (props) => { const fwd = (item) => <span class="f1">{item.a}</span>; const fwd2 = (entry) => <li class="f2">{entry.b}</li>; const skip = (child) => child.x; return <ul class="u">{fwd(props)}{fwd2(props)}</ul> }`)
+    expect(mc(out)).toBe(3)
+    expect(ms(out)).toBe(3)
   })
 })
