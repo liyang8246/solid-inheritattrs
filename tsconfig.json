@@ -10,7 +10,11 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@liyang8246/solid-inheritattrs": ["./src/index.ts"],
+      "@liyang8246/solid-inheritattrs/runtime": ["./src/runtime.ts"]
+    }
   },
   "include": ["src/**/*", "test/**/*", "*.config.ts", "eslint.config.mjs"],
   "exclude": ["node_modules", "dist"]

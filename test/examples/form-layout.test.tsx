@@ -1,15 +1,15 @@
-import { render } from '@solidjs/testing-library'
 // @vitest-environment jsdom
+import { render } from '@solidjs/testing-library'
 import { createSignal } from 'solid-js'
 import { describe, expect, it } from 'vitest'
 
-function Input(props: { class?: string, style?: string, placeholder?: string }) {
+function Input(props: { placeholder?: string }) {
   return (
     <input class="form-input" style="border: 1px solid #ccc" placeholder={props.placeholder} />
   )
 }
 
-function FormField(props: { class?: string, style?: string, label?: string, type?: string }) {
+function FormField(props: { label?: string, type?: string }) {
   return props.type === 'textarea'
     ? <textarea class="field-area" style="min-height: 80px" />
     : (

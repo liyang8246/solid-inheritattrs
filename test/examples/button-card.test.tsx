@@ -3,7 +3,7 @@ import type { JSX } from 'solid-js'
 import { render } from '@solidjs/testing-library'
 import { describe, expect, it } from 'vitest'
 
-function Button(props: { class?: string, style?: string, children?: JSX.Element }) {
+function Button(props: { children?: JSX.Element }) {
   return (
     <button class="btn-base" style="font-weight: bold">
       {props.children}
@@ -11,7 +11,7 @@ function Button(props: { class?: string, style?: string, children?: JSX.Element 
   )
 }
 
-function Card(props: { class?: string, style?: string, children?: JSX.Element }) {
+function Card(props: { children?: JSX.Element }) {
   return (
     <div class="card-base" style="padding: 16px">
       {props.children}

@@ -4,6 +4,24 @@ import solidInheritAttrsBabelPlugin from './babel-plugin'
 
 export { mergeClass, mergeStyle } from './runtime'
 
+/**
+ * Module augmentation: adds `class` and `style` to every SolidJS component's
+ * props automatically — no manual declaration needed.
+ *
+ * Activated when the plugin is imported (vite.config.ts).
+ * Works like Vue's `inheritAttrs`: `<MyButton class="extra" />` is type-safe
+ * even though `MyButton`'s props type doesn't list `class`.
+ */
+declare module 'solid-js' {
+  // eslint-disable-next-line ts/no-namespace -- JSX is a namespace in solid-js, must augment as namespace
+  namespace JSX {
+    interface IntrinsicAttributes {
+      class?: string
+      style?: string | CSSProperties
+    }
+  }
+}
+
 export function solidInheritAttrs(): Plugin {
   return {
     name: 'solid-inheritattrs',
