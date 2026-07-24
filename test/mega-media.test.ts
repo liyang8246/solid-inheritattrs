@@ -532,7 +532,7 @@ describe('mega real-world component — media and content', () => {
     }`
     const output = transform(code)
     expect(output).toContain(RUNTIME)
-    expect((output.match(/@liyang8246\/solid-attr-forward\/runtime/g) ?? []).length).toBe(1)
+    expect((output.match(/@liyang8246\/solid-inheritattrs\/runtime/g) ?? []).length).toBe(1)
     expect(output).toContain('_mergeClass("vp"')
     expect(output).toContain('_mergeClass("ap"')
     expect(output).toContain('props.class')

@@ -1,4 +1,4 @@
-# @liyang8246/solid-attr-forward
+# @liyang8246/solid-inheritattrs
 
 Vite plugin for SolidJS that automatically forwards `class` and `style` from parent components to child components' root DOM element — similar to Vue's `inheritAttrs`.
 
@@ -52,7 +52,7 @@ function Card(props) {
 If a component returns a non-DOM root (a capitalized component like `<Show>`, `<For>`, `<Portal>`, or a `<>...</>` Fragment), the plugin throws a descriptive compile-time error:
 
 ```
-[solid-attr-forward] Component "Card" has non-DOM root element(s): <Show>.
+[solid-inheritattrs] Component "Card" has non-DOM root element(s): <Show>.
 class/style can only be forwarded to DOM elements (lowercase tags like <div>, <span>).
 Restructure the component to return a DOM element, or manually forward props.class/props.style.
 ```
@@ -85,20 +85,20 @@ The same applies to `mergeProps`, [`@solid-primitives/props`](https://www.npmjs.
 ## Install
 
 ```bash
-pnpm add -D @liyang8246/solid-attr-forward
+pnpm add -D @liyang8246/solid-inheritattrs
 ```
 
 ## Usage
 
 ```ts
-import { solidAttrForward } from '@liyang8246/solid-attr-forward'
+import { solidInheritAttrs } from '@liyang8246/solid-inheritattrs'
 // vite.config.ts
 import { defineConfig } from 'vite'
 import solid from 'vite-plugin-solid'
 
 export default defineConfig({
   plugins: [
-    solidAttrForward(), // must come before solid()
+    solidInheritAttrs(), // must come before solid()
     solid(),
   ],
 })

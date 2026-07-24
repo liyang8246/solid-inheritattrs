@@ -230,7 +230,7 @@ describe('class and style together on the same root element', () => {
     expect(output).not.toContain('_mergeClass(')
     expect(output).not.toContain('_mergeStyle(')
     // no transform happened -> no runtime import emitted
-    expect(output).not.toContain('solid-attr-forward/runtime')
+    expect(output).not.toContain('solid-inheritattrs/runtime')
     expect(countMergeClassCalls(output)).toBe(0)
     expect(countMergeStyleCalls(output)).toBe(0)
   })

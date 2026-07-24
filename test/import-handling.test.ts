@@ -75,7 +75,7 @@ function Button(props) { return <button class="b">{props.children}</button> }`,
 
   it('does not add a second import when user already imports mergeClass from runtime', () => {
     const output = transform(
-      `import { mergeClass } from '@liyang8246/solid-attr-forward/runtime'
+      `import { mergeClass } from '@liyang8246/solid-inheritattrs/runtime'
 function Card(props) { return <div class="c">{props.children}</div> }`,
     )
     expect(countRuntimeImports(output)).toBe(1)
@@ -83,7 +83,7 @@ function Card(props) { return <div class="c">{props.children}</div> }`,
 
   it('does not add a second import when user already imports both mergeClass and mergeStyle', () => {
     const output = transform(
-      `import { mergeClass, mergeStyle } from '@liyang8246/solid-attr-forward/runtime'
+      `import { mergeClass, mergeStyle } from '@liyang8246/solid-inheritattrs/runtime'
 function Card(props) { return <div class="c" style={{ color: 'red' }}>{props.children}</div> }`,
     )
     expect(countRuntimeImports(output)).toBe(1)
@@ -351,19 +351,19 @@ function Card(props) { return <div class="card">{props.children}</div> }`,
 
   it('does not add a duplicate runtime import when user already imports mergeClass', () => {
     const output = transform(
-      `import { mergeClass } from '@liyang8246/solid-attr-forward/runtime'
+      `import { mergeClass } from '@liyang8246/solid-inheritattrs/runtime'
 function Card(props) { return <div class="card">{props.children}</div> }`,
     )
-    expect(output).toContain(`import { mergeClass } from '@liyang8246/solid-attr-forward/runtime'`)
+    expect(output).toContain(`import { mergeClass } from '@liyang8246/solid-inheritattrs/runtime'`)
     expect(countOccurrences(output, RUNTIME)).toBe(1)
   })
 
   it('does not add a duplicate runtime import when user already imports mergeClass and mergeStyle', () => {
     const output = transform(
-      `import { mergeClass, mergeStyle } from '@liyang8246/solid-attr-forward/runtime'
+      `import { mergeClass, mergeStyle } from '@liyang8246/solid-inheritattrs/runtime'
 function Card(props) { return <div class="card">{props.children}</div> }`,
     )
-    expect(output).toContain(`import { mergeClass, mergeStyle } from '@liyang8246/solid-attr-forward/runtime'`)
+    expect(output).toContain(`import { mergeClass, mergeStyle } from '@liyang8246/solid-inheritattrs/runtime'`)
     expect(countOccurrences(output, RUNTIME)).toBe(1)
   })
 

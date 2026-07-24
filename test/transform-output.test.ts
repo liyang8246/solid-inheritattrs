@@ -133,7 +133,7 @@ describe('transform interactions — multi-component, imports, mixed scenarios',
       `import { createSignal } from 'solid-js'\nfunction Card(props) { return <div class="c">{props.children}</div> }`,
     )
     expect(countRuntimeImports(output)).toBe(1)
-    const runtimeIdx = output.indexOf('@liyang8246/solid-attr-forward/runtime')
+    const runtimeIdx = output.indexOf('@liyang8246/solid-inheritattrs/runtime')
     const solidIdx = output.indexOf('solid-js')
     expect(runtimeIdx).toBeGreaterThanOrEqual(0)
     expect(solidIdx).toBeGreaterThan(runtimeIdx)
@@ -300,9 +300,9 @@ describe('f36: transform output structure and ordering', () => {
     expect(output.trimStart()).toMatch(/^import/)
   })
 
-  it('2. import path is @liyang8246/solid-attr-forward/runtime', () => {
+  it('2. import path is @liyang8246/solid-inheritattrs/runtime', () => {
     const output = transform(`function Card(props) { return <div class="card">hi</div> }`)
-    expect(output).toMatch(/from\s+['"]@liyang8246\/solid-attr-forward\/runtime['"]/)
+    expect(output).toMatch(/from\s+['"]@liyang8246\/solid-inheritattrs\/runtime['"]/)
   })
 
   it('3. import has two specifiers: mergeClass and mergeStyle', () => {
@@ -382,7 +382,7 @@ describe('f36: transform output structure and ordering', () => {
   it('16. multiple components: single import at top, each independently transformed', () => {
     const output = transform(`function A(props) { return <div class="a">1</div> }\nfunction B(props) { return <div class="b">2</div> }`)
     // a single runtime import is injected for the whole file
-    expect((output.match(/@liyang8246\/solid-attr-forward\/runtime/g) ?? []).length).toBe(1)
+    expect((output.match(/@liyang8246\/solid-inheritattrs\/runtime/g) ?? []).length).toBe(1)
     // both component roots are independently wrapped
     expect(output).toMatch(/_mergeClass\("a",\s*props\.class\)/)
     expect(output).toMatch(/_mergeClass\("b",\s*props\.class\)/)
@@ -412,7 +412,7 @@ describe('f36: transform output structure and ordering', () => {
     const output = transform(`const x = 1\nconst y = 2`)
     expect(output).not.toContain('mergeClass')
     expect(output).not.toContain('mergeStyle')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 })
 

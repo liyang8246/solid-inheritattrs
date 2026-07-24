@@ -318,8 +318,8 @@ describe('f21: mega real-world layout system', () => {
   it('appShell: ternary root (mobile/desktop) + For callback all forwarded; nested elements untouched', () => {
     const output = transform(APP_SHELL)
     // runtime import injected exactly once for the file
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
-    expect((output.match(/@liyang8246\/solid-attr-forward\/runtime/g) ?? []).length).toBe(1)
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
+    expect((output.match(/@liyang8246\/solid-inheritattrs\/runtime/g) ?? []).length).toBe(1)
     // both ternary branches are DOM roots and get forwarded with props.class/props.style
     expect(output).toContain('_mergeClass("app-shell-mobile')
     expect(output).toContain('_mergeClass("app-shell-desktop')
@@ -349,7 +349,7 @@ describe('f21: mega real-world layout system', () => {
   // Forwarded roots: <aside>, For <a> => 2 each.
   it('sidebar: single <aside> root + For callback forwarded; Show children/fallback untouched', () => {
     const output = transform(SIDEBAR)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("sidebar flex')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -380,7 +380,7 @@ describe('f21: mega real-world layout system', () => {
   // Forwarded roots: sticky <header>, normal <header>, For <span> => 3 each.
   it('header: sticky/normal ternary root + For breadcrumb callback forwarded; nested crumbs untouched', () => {
     const output = transform(HEADER)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     // both ternary branches forwarded
     expect(output).toContain('_mergeClass("header-sticky')
     expect(output).toContain('_mergeClass("header-normal')
@@ -413,7 +413,7 @@ describe('f21: mega real-world layout system', () => {
   // Forwarded roots: <main>, For <section> => 2 each.
   it('contentArea: <main> root + For section callback forwarded; Show loading fallback untouched', () => {
     const output = transform(CONTENT_AREA)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("content-area')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -446,7 +446,7 @@ describe('f21: mega real-world layout system', () => {
   // Forwarded roots: <footer>, outer For <div>, inner For <li> => 3 each.
   it('footer: <footer> root + two nested For callbacks forwarded; inner link <a> untouched', () => {
     const output = transform(FOOTER)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("footer bg-gray-900')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -481,7 +481,7 @@ describe('f21: mega real-world layout system', () => {
   // Forwarded roots: <nav>, For <span> => 2 each.
   it('breadcrumb: <nav> root + For item callback forwarded; nested link/current/separator untouched', () => {
     const output = transform(BREADCRUMB)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("breadcrumb flex')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -513,7 +513,7 @@ describe('f21: mega real-world layout system', () => {
   // Forwarded roots: root <div>, For <div> => 2 each.
   it('gridLayout: <div> root with computed style + For cell callback forwarded; nested titles untouched', () => {
     const output = transform(GRID_LAYOUT)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("grid-layout')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -569,8 +569,8 @@ describe('f21: mega real-world layout system', () => {
   it('combined file: AppShell + Footer share one runtime import; all 6 roots forwarded', () => {
     const output = transform(COMBINED)
     // a single runtime import is injected for the whole file
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
-    expect((output.match(/@liyang8246\/solid-attr-forward\/runtime/g) ?? []).length).toBe(1)
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
+    expect((output.match(/@liyang8246\/solid-inheritattrs\/runtime/g) ?? []).length).toBe(1)
     // AppShell forwards (mobile + desktop + For item)
     expect(output).toContain('_mergeClass("app-shell-mobile')
     expect(output).toContain('_mergeClass("app-shell-desktop')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countMergeClassCalls, countMergeStyleCalls, transform } from './_helpers'
 
-// Compatibility tests: solid-attr-forward × splitProps / mergeProps / solid-undestructure / combineProps
+// Compatibility tests: solid-inheritattrs × splitProps / mergeProps / solid-undestructure / combineProps
 //
 // These tests verify what the Babel transform produces when users write code
 // that combines our plugin with SolidJS's built-in splitProps/mergeProps and

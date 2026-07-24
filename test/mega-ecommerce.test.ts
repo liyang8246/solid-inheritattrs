@@ -233,7 +233,7 @@ describe('mega real-world component — e-commerce', () => {
   // root is also forwarded against _.class. Total = 2 (root + Array.from callback).
   it('product card forwards the root article and the Array.from callback span (2 merges)', () => {
     const output = transform(PRODUCT_CARD)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     expect(output).toContain('product-card')
@@ -255,7 +255,7 @@ describe('mega real-world component — e-commerce', () => {
   // qty handlers are block-body arrows (not forwarded). Total = 1.
   it('cart item forwards the root div with dynamic selected class (1 merge)', () => {
     const output = transform(CART_ITEM)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     expect(output).toContain('cart-item')
@@ -273,7 +273,7 @@ describe('mega real-world component — e-commerce', () => {
   // Nested spans are children (not roots). Total = 1.
   it('price tag forwards the root span with dynamic class and computed style (1 merge)', () => {
     const output = transform(PRICE_TAG)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     expect(output).toContain('price-tag')
@@ -293,7 +293,7 @@ describe('mega real-world component — e-commerce', () => {
   // Total = 4 (root + Array.from summary + For callback + Array.from in For).
   it('review list forwards the root div, the For callback root, and both Array.from callbacks (4 merges)', () => {
     const output = transform(REVIEW_LIST)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     expect(output).toContain('review-list')
@@ -316,7 +316,7 @@ describe('mega real-world component — e-commerce', () => {
   // Total = 2 (root + For callback).
   it('product gallery forwards the root div and the For callback button root (2 merges)', () => {
     const output = transform(PRODUCT_GALLERY)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     expect(output).toContain('product-gallery')
@@ -337,7 +337,7 @@ describe('mega real-world component — e-commerce', () => {
   // Total = 2 (root + 1 For callback).
   it('checkout summary forwards the root div and the For callback root (2 merges)', () => {
     const output = transform(CHECKOUT_SUMMARY)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     expect(output).toContain('checkout-summary')
@@ -358,7 +358,7 @@ describe('mega real-world component — e-commerce', () => {
   // Total = 3 (root + 2 For callbacks).
   it('category filter forwards the root div and both For callback roots (3 merges)', () => {
     const output = transform(CATEGORY_FILTER)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     expect(output).toContain('category-filter')
@@ -402,8 +402,8 @@ describe('mega real-world component — e-commerce', () => {
       return <div class="cart-item" style={{ padding: '12px' }}>{props.name}</div>
     }`
     const output = transform(code)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
-    expect((output.match(/@liyang8246\/solid-attr-forward\/runtime/g) ?? []).length).toBe(1)
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
+    expect((output.match(/@liyang8246\/solid-inheritattrs\/runtime/g) ?? []).length).toBe(1)
     expect(output).toContain('_mergeClass("product-card"')
     expect(output).toContain('_mergeClass("cart-item"')
     expect(output).toContain('props.class')

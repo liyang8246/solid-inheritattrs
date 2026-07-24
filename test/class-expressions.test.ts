@@ -217,7 +217,7 @@ describe('boolean and empty class/style edge cases', () => {
     expect(output).toContain('props.class')
     expect(output).toContain('mergeStyle')
     expect(output).toContain('props.style')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 })
 

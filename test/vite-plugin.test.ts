@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { solidAttrForward } from '../src/index'
+import { solidInheritAttrs } from '../src/index'
 
-const plugin = solidAttrForward()
+const plugin = solidInheritAttrs()
 const transform = plugin.transform as (code: string, id: string) => { code: string, map: any } | null
 const fn = plugin.transform as any
 
-describe('solidAttrForward vite plugin entry', () => {
+describe('solidInheritAttrs vite plugin entry', () => {
   describe('plugin shape', () => {
-    it('has name "solid-attr-forward"', () => {
-      expect(plugin.name).toBe('solid-attr-forward')
+    it('has name "solid-inheritattrs"', () => {
+      expect(plugin.name).toBe('solid-inheritattrs')
     })
 
     it('has enforce "pre"', () => {
@@ -66,13 +66,13 @@ describe('solidAttrForward vite plugin entry', () => {
         'foo.tsx',
       )
       expect(result).not.toBeNull()
-      expect(result!.code).toContain('@liyang8246/solid-attr-forward/runtime')
+      expect(result!.code).toContain('@liyang8246/solid-inheritattrs/runtime')
     })
 
     it('does NOT include runtime import when code has no components', () => {
       const result = transform('const x = 1 + 2', 'foo.tsx')
       expect(result).not.toBeNull()
-      expect(result!.code).not.toContain('solid-attr-forward/runtime')
+      expect(result!.code).not.toContain('solid-inheritattrs/runtime')
     })
   })
 
@@ -97,7 +97,7 @@ describe('solidAttrForward vite plugin entry', () => {
     it('still transforms plain JS (no JSX) in .jsx files without runtime import', () => {
       const result = transform('const x = 1', 'foo.jsx')
       expect(result).not.toBeNull()
-      expect(result!.code).not.toContain('solid-attr-forward/runtime')
+      expect(result!.code).not.toContain('solid-inheritattrs/runtime')
     })
 
     // Empty code produces an empty result.code (falsy), so the plugin returns null.
@@ -183,8 +183,8 @@ describe('vite plugin file filtering and transform behavior', () => {
 
   describe('plugin shape', () => {
     // 13
-    it('has name "solid-attr-forward"', () => {
-      expect(plugin.name).toBe('solid-attr-forward')
+    it('has name "solid-inheritattrs"', () => {
+      expect(plugin.name).toBe('solid-inheritattrs')
     })
 
     // 14
@@ -200,21 +200,21 @@ describe('vite plugin file filtering and transform behavior', () => {
     it('includes the runtime import in .jsx output when a component is present', () => {
       const result = fn(component, 'card.jsx')
       expect(result).not.toBeNull()
-      expect(result.code).toContain('@liyang8246/solid-attr-forward/runtime')
+      expect(result.code).toContain('@liyang8246/solid-inheritattrs/runtime')
     })
 
     // 16
     it('includes the runtime import in .tsx output when a component is present', () => {
       const result = fn(component, 'card.tsx')
       expect(result).not.toBeNull()
-      expect(result.code).toContain('@liyang8246/solid-attr-forward/runtime')
+      expect(result.code).toContain('@liyang8246/solid-inheritattrs/runtime')
     })
 
     // 17
     it('does NOT include the runtime import in .jsx output without a component', () => {
       const result = fn('const x = 1', 'plain.jsx')
       expect(result).not.toBeNull()
-      expect(result.code).not.toContain('@liyang8246/solid-attr-forward')
+      expect(result.code).not.toContain('@liyang8246/solid-inheritattrs')
     })
   })
 

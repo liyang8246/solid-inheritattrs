@@ -31,7 +31,7 @@ function Modal(props) {
 }
 `)
     // runtime import is injected once for the file
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     // both props.class and props.style are forwarded onto the root overlay
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -114,7 +114,7 @@ function AnimatedModal(props) {
     expect(output).toBeTruthy()
     expect(output).toContain('createSignal')
     expect(output).toContain('onCleanup')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     // only the truthy ternary branch is a root element; the null branch is ignored
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -158,7 +158,7 @@ function ConfigurableModal(props) {
 }
 `)
     // runtime import injected, both forwards applied to the root
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
     // the root template-literal class survives as the mergeClass base value
@@ -211,8 +211,8 @@ function NestedModal(props) {
 }
 `)
     // a single runtime import is injected for the whole file, regardless of component count
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
-    expect((output.match(/@liyang8246\/solid-attr-forward\/runtime/g) ?? []).length).toBe(1)
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
+    expect((output.match(/@liyang8246\/solid-inheritattrs\/runtime/g) ?? []).length).toBe(1)
     // both component roots are forwarded
     expect(output).toContain('_mergeClass("confirm-modal')
     expect(output).toContain('_mergeClass("nested-modal')
@@ -251,7 +251,7 @@ function SlotModal(props) {
 }
 `)
     // runtime import injected, root forwarded with both class and style
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("slot-modal')
     expect(output).toContain('props.class')
     expect(output).toContain('props.style')
@@ -315,7 +315,7 @@ function EventModal(props) {
     // no crash; solid-js import preserved alongside the injected runtime import
     expect(output).toBeTruthy()
     expect(output).toContain('solid-js')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     // the root forwards class/style and keeps its existing ref/onClick attributes intact
     expect(output).toContain('_mergeClass("event-modal')
     expect(output).toContain('props.class')

@@ -43,7 +43,7 @@ describe('nested functions and HOC patterns', () => {
     // The returned function(props) is a real component -> its root <div class="wrapper"> is forwarded
     expect(output).toContain('_mergeClass("wrapper"')
     expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     // The spread lives on the child <Wrapped>, not on the root <div>, so the root stays eligible
     expect(output).toContain('{...props}')
     expect(countMergeClassCalls(output)).toBe(1)
@@ -55,7 +55,7 @@ describe('nested functions and HOC patterns', () => {
     )
     expect(output).toContain('_mergeClass("wrapper"')
     expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('{...props}')
     expect(countMergeClassCalls(output)).toBe(1)
   })
@@ -120,7 +120,7 @@ describe('nested functions and HOC patterns', () => {
     // The map callback takes `i` (an identifier) + returns a root <div class="item"> -> forwarded
     expect(output).toContain('_mergeClass("item"')
     expect(output).toContain('i.class')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(countMergeClassCalls(output)).toBe(1)
   })
 
@@ -134,7 +134,7 @@ describe('nested functions and HOC patterns', () => {
     // Inner is a nested component with its own props param -> forwarded on its own root
     expect(output).toContain('_mergeClass("inner"')
     expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(countMergeClassCalls(output)).toBe(1)
   })
 })

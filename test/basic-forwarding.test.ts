@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countMergeClassCalls, countMergeStyleCalls, transform } from './_helpers'
 
-describe('solid-attr-forward babel plugin', () => {
+describe('solid-inheritattrs babel plugin', () => {
   it('wraps existing class with mergeClass', () => {
     const output = transform(
       `function Card(props) { return <div class="card">{props.children}</div> }`,
@@ -47,7 +47,7 @@ describe('solid-attr-forward babel plugin', () => {
       `function Card(props) { return <div class="card">{props.children}</div> }`,
     )
     expect(output).toContain('import')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('mergeClass')
   })
 
@@ -71,7 +71,7 @@ describe('solid-attr-forward babel plugin', () => {
 
   it('does not inject import when no components are transformed', () => {
     const output = transform(`const x = 42`)
-    expect(output).not.toContain('@liyang8246/solid-attr-forward')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs')
   })
 
   it('skips elements with spread attributes', () => {
@@ -174,7 +174,7 @@ describe('basic class string forwarding', () => {
   })
 })
 
-describe('solid-attr-forward — no class attribute on root element', () => {
+describe('solid-inheritattrs — no class attribute on root element', () => {
   it('forwards props.class when root has only children and no attributes', () => {
     const output = transform(
       `function Card(props) { return <div>{props.children}</div> }`,

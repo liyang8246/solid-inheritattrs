@@ -272,7 +272,7 @@ describe('typescript syntax in component definitions', () => {
     // the user's type-only import survives (syntax-only plugin does not strip it)
     expect(output).toContain(`import type { CardProps } from './types'`)
     // the injected runtime import is also present
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('forwards when the body uses `as const`', () => {

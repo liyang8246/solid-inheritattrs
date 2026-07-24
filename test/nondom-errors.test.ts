@@ -212,7 +212,7 @@ describe('contrast: a direct ternary in the return IS forwarded', () => {
     expect(output).toContain('_mergeClass("a"')
     expect(output).toContain('_mergeClass("b"')
     expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 })
 
@@ -308,7 +308,7 @@ describe('delegation to a helper function returning JSX', () => {
     // its root <div class="card"> is forwarded.
     expect(output).toContain('_mergeClass("card"')
     expect(output).toContain('props.class')
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     // Card returns a CallExpression (getEl(props)), not JSX/ternary/logical
     // -> no root element detectable -> Card itself is not forwarded.
     expect(output).toContain('getEl(props)')
@@ -370,8 +370,8 @@ describe('error messages for non-DOM roots', () => {
   })
 
   describe('error message format', () => {
-    it('is prefixed with the [solid-attr-forward] marker', () => {
-      expect(() => transform('function Card(props) { return <Show /> }')).toThrow(/\[solid-attr-forward\]/)
+    it('is prefixed with the [solid-inheritattrs] marker', () => {
+      expect(() => transform('function Card(props) { return <Show /> }')).toThrow(/\[solid-inheritattrs\]/)
     })
 
     it('uses the Fragment wording and never the non-DOM wording for a Fragment root', () => {
@@ -401,7 +401,7 @@ describe('error messages for non-DOM roots', () => {
       // Nothing was emitted — the throw happens during the component visitor,
       // before the Program.exit visitor that prepends the runtime import.
       expect(output).toBe('')
-      expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+      expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
     })
   })
 })

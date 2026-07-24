@@ -21,7 +21,7 @@ import { countMergeClassCalls, countMergeStyleCalls, countRuntimeImports, transf
 // call and one `_mergeStyle(` call, so:
 //   countMergeClassCalls === countMergeStyleCalls === number of forwarded
 //                                                       roots.
-// The runtime import (`@liyang8246/solid-attr-forward/runtime`) is injected
+// The runtime import (`@liyang8246/solid-inheritattrs/runtime`) is injected
 // exactly once at Program.exit, as long as at least one root was forwarded.
 // Nested child elements (anything that is NOT a root) keep their class/style
 // as plain string literals or untouched expressions — they are never wrapped.

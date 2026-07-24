@@ -146,14 +146,14 @@ describe('f07: object methods, class methods, getters and similar patterns', () 
     // ObjectMethod is a distinct node type; the visitor never enters it.
     expect(output).not.toContain('_mergeClass')
     expect(output).not.toContain('props.class')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('object property with function expression and DOM root: forwarded (value is a FunctionExpression)', () => {
     const output = transform(`const obj = { Card: function(props) { return <div class="c">{props.children}</div> } }`)
     // The function expression is visited; parent is ObjectProperty (not top-level),
     // so the DOM root is still forwarded.
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("c", props.class)')
     expect(output).toContain('props.style')
     expect(countMergeClassCalls(output)).toBe(1)
@@ -162,7 +162,7 @@ describe('f07: object methods, class methods, getters and similar patterns', () 
 
   it('object property with arrow expression and DOM root: forwarded (value is an ArrowFunctionExpression)', () => {
     const output = transform(`const obj = { Card: (props) => <div class="c">{props.children}</div> }`)
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("c", props.class)')
     expect(output).toContain('props.style')
     expect(countMergeClassCalls(output)).toBe(1)
@@ -174,14 +174,14 @@ describe('f07: object methods, class methods, getters and similar patterns', () 
     // ClassMethod is a distinct node type the visitor does not match.
     expect(output).not.toContain('_mergeClass')
     expect(output).not.toContain('props.class')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('static class method with DOM root: NOT forwarded (ClassMethod node is not visited)', () => {
     const output = transform(`class Foo { static render(props) { return <div class="c">{props.children}</div> } }`)
     expect(output).not.toContain('_mergeClass')
     expect(output).not.toContain('props.class')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('object method shorthand with NON-DOM root: does NOT throw (never visited)', () => {
@@ -190,7 +190,7 @@ describe('f07: object methods, class methods, getters and similar patterns', () 
     expect(() => transform(code)).not.toThrow()
     const output = transform(code)
     expect(output).not.toContain('_mergeClass')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('class method with NON-DOM root: does NOT throw (never visited)', () => {
@@ -198,14 +198,14 @@ describe('f07: object methods, class methods, getters and similar patterns', () 
     expect(() => transform(code)).not.toThrow()
     const output = transform(code)
     expect(output).not.toContain('_mergeClass')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('getter (no params): NOT forwarded (ClassMethod node, kind=get)', () => {
     const output = transform(`class Foo { get bar() { return <div class="c" /> } }`)
     expect(output).not.toContain('_mergeClass')
     expect(output).not.toContain('props.class')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('constructor with props param: NOT forwarded (ClassMethod node, kind=constructor)', () => {
@@ -214,7 +214,7 @@ describe('f07: object methods, class methods, getters and similar patterns', () 
     // visited by the FunctionExpression selector.
     expect(output).not.toContain('_mergeClass')
     expect(output).not.toContain('props.class')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('object method shorthand with ternary: NOT forwarded (ObjectMethod node is not visited)', () => {
@@ -222,7 +222,7 @@ describe('f07: object methods, class methods, getters and similar patterns', () 
     // Neither branch is forwarded because the enclosing method is an ObjectMethod.
     expect(output).not.toContain('_mergeClass')
     expect(output).not.toContain('props.class')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
     // original classes survive verbatim, unwrapped
     expect(output).toContain('class="a"')
     expect(output).toContain('class="b"')
@@ -239,7 +239,7 @@ function App(props) {
   return <div class="app">{helpers.renderCard(props)}</div>
 }`)
     // App is a top-level FunctionDeclaration with a DOM root -> forwarded.
-    expect(output).toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).toContain('@liyang8246/solid-inheritattrs/runtime')
     expect(output).toContain('_mergeClass("app", props.class)')
     expect(output).toContain('props.style')
     // renderCard is an ObjectMethod shorthand -> not visited -> stays a plain attribute
@@ -406,7 +406,7 @@ describe('arrow function component patterns', () => {
     expect(output).not.toContain('mergeClass')
     expect(output).not.toContain('props.class')
     expect(output).not.toContain('props.style')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
   })
 
   it('expression body — forwards props.class when body is wrapped in parentheses', () => {
@@ -459,7 +459,7 @@ describe('arrow function component patterns', () => {
     expect(output).not.toContain('mergeClass')
     expect(output).not.toContain('props.class')
     expect(output).not.toContain('props.style')
-    expect(output).not.toContain('@liyang8246/solid-attr-forward/runtime')
+    expect(output).not.toContain('@liyang8246/solid-inheritattrs/runtime')
     // the user's own class and children survive untouched
     expect(output).toContain('"c"')
     expect(output).toContain('{children}')
