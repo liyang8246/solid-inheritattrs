@@ -211,7 +211,9 @@ function isTopLevelFunction(path: any): boolean {
     const gp = parent.parentPath
     if (gp && t.isVariableDeclaration(gp.node)) {
       const ggp = gp.parentPath
-      return ggp != null && t.isProgram(ggp.node)
+      // Top-level covers both a plain `const X = (props) => ...` (ggp is Program)
+      // and an exported `export const X = (props) => ...` (ggp is ExportNamedDeclaration).
+      return ggp != null && (t.isProgram(ggp.node) || t.isExportNamedDeclaration(ggp.node))
     }
   }
 
