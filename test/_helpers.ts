@@ -1,0 +1,34 @@
+import { transformSync } from '@babel/core'
+import solidAttrForwardBabelPlugin from '../src/babel-plugin'
+
+export const RUNTIME = '@liyang8246/solid-attr-forward/runtime'
+
+/**
+ * Transform source code through the solid-attr-forward babel plugin.
+ * Returns the transformed output as a string.
+ * Throws if the plugin encounters a non-DOM root element.
+ */
+export function transform(code: string): string {
+  const result = transformSync(code, {
+    plugins: [solidAttrForwardBabelPlugin],
+    parserOpts: {
+      plugins: ['jsx', 'typescript'],
+    },
+    filename: 'test.tsx',
+    babelrc: false,
+    configFile: false,
+  })
+  return result?.code ?? ''
+}
+
+export function countMergeClassCalls(output: string): number {
+  return (output.match(/_mergeClass\s*\(/g) ?? []).length
+}
+
+export function countMergeStyleCalls(output: string): number {
+  return (output.match(/_mergeStyle\s*\(/g) ?? []).length
+}
+
+export function countRuntimeImports(output: string): number {
+  return (output.match(/@liyang8246\/solid-attr-forward\/runtime/g) ?? []).length
+}
