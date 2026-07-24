@@ -193,8 +193,8 @@ describe('handles JSX comments, multi-line formatting, and whitespace variations
     )
     expect(output).toContain('mergeClass')
     expect(output).toContain('props.class')
-    // an actual tab survives between the two letters
-    expect(output).toContain('a\tb')
+    // tab is preserved as escaped \t in the generated string literal
+    expect(output).toContain('a\\tb')
   })
 
   it('preserves a newline character inside a class string', () => {
@@ -203,8 +203,8 @@ describe('handles JSX comments, multi-line formatting, and whitespace variations
     )
     expect(output).toContain('mergeClass')
     expect(output).toContain('props.class')
-    // an actual newline survives between the two letters
-    expect(output).toContain('a\nb')
+    // newline is preserved as escaped \n in the generated string literal
+    expect(output).toContain('a\\nb')
   })
 
   it('forwards class with an empty JSX expression in children', () => {

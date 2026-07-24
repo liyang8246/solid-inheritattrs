@@ -41,7 +41,7 @@ export function transformAttribute(
       existingExpr = value.expression as t.Expression
     }
     else if (t.isStringLiteral(value)) {
-      existingExpr = value
+      existingExpr = t.stringLiteral(value.value)
     }
     else {
       return false
