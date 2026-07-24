@@ -1,5 +1,5 @@
-import type { Plugin } from 'vite'
 import type {} from 'solid-js'
+import type { Plugin } from 'vite'
 import { transformSync } from '@babel/core'
 import solidInheritAttrsBabelPlugin from './babel-plugin'
 
