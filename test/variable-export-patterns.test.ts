@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countMergeClassCalls, countMergeStyleCalls, RUNTIME, transform } from './_helpers'
+import { countMergeClassCalls, countMergeStyleCalls, hasWarnCall, RUNTIME, transform } from './_helpers'
 
 function assertForwarded(code: string): string {
   const output = transform(code)
@@ -175,35 +175,38 @@ describe('destructured and rest params (skipped)', () => {
   })
 })
 
-describe('non-DOM root errors (variable-declared)', () => {
-  it('throws on const arrow returning component <Card>', () => {
-    expect(() => transform('const Card = (props) => <Card>hi</Card>')).toThrow(
-      /Component "Card" has non-DOM root element\(s\): <Card>/,
-    )
+describe('non-DOM root warn injection (variable-declared)', () => {
+  it('injects warn on const arrow returning component <Card>', () => {
+    const output = transform('const Card = (props) => <Card>hi</Card>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Card"/)
+    expect(output).toMatch(/"Card"/)
   })
 
-  it('throws on const arrow returning <Show>', () => {
-    expect(() => transform('const Card = (props) => <Show>hi</Show>')).toThrow(
-      /Component "Card" has non-DOM root element\(s\): <Show>/,
-    )
+  it('injects warn on const arrow returning <Show>', () => {
+    const output = transform('const Card = (props) => <Show>hi</Show>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Card"/)
+    expect(output).toMatch(/"Show"/)
   })
 
-  it('throws on const arrow returning fragment', () => {
-    expect(() => transform('const Card = (props) => <>hi</>')).toThrow(
-      /Component "Card" has a Fragment/,
-    )
+  it('injects warn on const arrow returning fragment', () => {
+    const output = transform('const Card = (props) => <>hi</>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Fragment"/)
   })
 
-  it('throws on const function expression returning <Show>', () => {
-    expect(() => transform('const Card = function(props) { return <Show>hi</Show> }')).toThrow(
-      /Component "Card" has non-DOM root element\(s\): <Show>/,
-    )
+  it('injects warn on const function expression returning <Show>', () => {
+    const output = transform('const Card = function(props) { return <Show>hi</Show> }')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Card"/)
+    expect(output).toMatch(/"Show"/)
   })
 
-  it('throws on const function expression returning fragment', () => {
-    expect(() => transform('const Card = function(props) { return <>hi</> }')).toThrow(
-      /Component "Card" has a Fragment/,
-    )
+  it('injects warn on const function expression returning fragment', () => {
+    const output = transform('const Card = function(props) { return <>hi</> }')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Fragment"/)
   })
 })
 
@@ -321,16 +324,17 @@ describe('multiple exports', () => {
   })
 })
 
-describe('export non-DOM and fragment errors', () => {
-  it('throws on export const returning <Show>', () => {
-    expect(() => transform('export const Card = (props) => <Show>hi</Show>')).toThrow(
-      /Component "Card" has non-DOM root element\(s\): <Show>/,
-    )
+describe('export non-DOM and fragment warn injection', () => {
+  it('injects warn on export const returning <Show>', () => {
+    const output = transform('export const Card = (props) => <Show>hi</Show>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Card"/)
+    expect(output).toMatch(/"Show"/)
   })
 
-  it('throws on export default arrow returning fragment', () => {
-    expect(() => transform('export default (props) => <>hi</>')).toThrow(
-      /Component "default export" has a Fragment/,
-    )
+  it('injects warn on export default arrow returning fragment', () => {
+    const output = transform('export default (props) => <>hi</>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Fragment"/)
   })
 })

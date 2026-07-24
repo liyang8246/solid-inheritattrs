@@ -6,7 +6,6 @@ export const RUNTIME = '@liyang8246/solid-inheritattrs/runtime'
 /**
  * Transform source code through the solid-inheritattrs babel plugin.
  * Returns the transformed output as a string.
- * Throws if the plugin encounters a non-DOM root element.
  */
 export function transform(code: string): string {
   const result = transformSync(code, {
@@ -31,4 +30,8 @@ export function countMergeStyleCalls(output: string): number {
 
 export function countRuntimeImports(output: string): number {
   return (output.match(/@liyang8246\/solid-inheritattrs\/runtime/g) ?? []).length
+}
+
+export function hasWarnCall(output: string): boolean {
+  return /warnNonDomRoot\s*\(/.test(output)
 }

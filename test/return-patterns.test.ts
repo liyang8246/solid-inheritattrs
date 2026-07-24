@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countMergeClassCalls, countMergeStyleCalls, countRuntimeImports, transform } from './_helpers'
+import { countMergeClassCalls, countMergeStyleCalls, countRuntimeImports, hasWarnCall, transform } from './_helpers'
 
 describe('return patterns: direct return', () => {
   it('direct return <div> forwards class and style', () => {
@@ -87,16 +87,21 @@ describe('return patterns: ternary', () => {
     expect(countMergeStyleCalls(out)).toBe(1)
   })
 
-  it('ternary with DOM then component throws on top-level', () => {
-    expect(() => transform(`function Foo(props) { return cond ? <div /> : <Card /> }`)).toThrow(/non-DOM/)
+  it('ternary with DOM then component does not warn and forwards DOM', () => {
+    const out = transform(`function Foo(props) { return cond ? <div /> : <Card /> }`)
+    expect(hasWarnCall(out)).toBe(false)
+    expect(countMergeClassCalls(out)).toBeGreaterThan(0)
   })
 
-  it('ternary with component then DOM throws on top-level', () => {
-    expect(() => transform(`function Foo(props) { return cond ? <Card /> : <div /> }`)).toThrow(/non-DOM/)
+  it('ternary with component then DOM does not warn and forwards DOM', () => {
+    const out = transform(`function Foo(props) { return cond ? <Card /> : <div /> }`)
+    expect(hasWarnCall(out)).toBe(false)
+    expect(countMergeClassCalls(out)).toBeGreaterThan(0)
   })
 
-  it('ternary with both components throws on top-level', () => {
-    expect(() => transform(`function Foo(props) { return cond ? <Card /> : <Box /> }`)).toThrow(/non-DOM/)
+  it('ternary with both components injects warn', () => {
+    const out = transform(`function Foo(props) { return cond ? <Card /> : <Box /> }`)
+    expect(hasWarnCall(out)).toBe(true)
   })
 
   it('nested ternary with 3 DOM branches forwards all three', () => {
@@ -111,8 +116,10 @@ describe('return patterns: ternary', () => {
     expect(countMergeStyleCalls(out)).toBe(4)
   })
 
-  it('ternary with DOM then fragment throws on top-level', () => {
-    expect(() => transform(`function Foo(props) { return cond ? <div /> : <>children</> }`)).toThrow(/Fragment/)
+  it('ternary with DOM then fragment does not warn and forwards DOM', () => {
+    const out = transform(`function Foo(props) { return cond ? <div /> : <>children</> }`)
+    expect(hasWarnCall(out)).toBe(false)
+    expect(countMergeClassCalls(out)).toBeGreaterThan(0)
   })
 
   it('ternary with both null forwards nothing', () => {
@@ -142,8 +149,9 @@ describe('return patterns: logical', () => {
     expect(countMergeStyleCalls(out)).toBe(1)
   })
 
-  it('logical && with component throws on top-level', () => {
-    expect(() => transform(`function Foo(props) { return cond && <Card /> }`)).toThrow(/non-DOM/)
+  it('logical && with component injects warn', () => {
+    const out = transform(`function Foo(props) { return cond && <Card /> }`)
+    expect(hasWarnCall(out)).toBe(true)
   })
 
   it('logical && with null forwards nothing', () => {
@@ -223,8 +231,9 @@ describe('return patterns: early and multiple returns', () => {
     expect(countMergeStyleCalls(out)).toBe(1)
   })
 
-  it('early guard return null then final component throws', () => {
-    expect(() => transform(`function Foo(props) { if (cond) return null; return <Card /> }`)).toThrow(/non-DOM/)
+  it('early guard return null then final component injects warn', () => {
+    const out = transform(`function Foo(props) { if (cond) return null; return <Card /> }`)
+    expect(hasWarnCall(out)).toBe(true)
   })
 
   it('if-else block returns both DOM forwards neither', () => {

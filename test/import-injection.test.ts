@@ -3,6 +3,7 @@ import {
   countMergeClassCalls,
   countMergeStyleCalls,
   countRuntimeImports,
+  hasWarnCall,
   RUNTIME,
   transform,
 } from './_helpers'
@@ -261,21 +262,29 @@ describe('no import when no props param', () => {
   })
 })
 
-describe('no DOM root throws before import', () => {
-  it('non-DOM component root throws an error', () => {
-    expect(() => transform('const Card = (props) => <Other>x</Other>')).toThrow()
+describe('non-DOM root injects warn import', () => {
+  it('non-DOM component root injects warn import', () => {
+    const output = transform('const Card = (props) => <Other>x</Other>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(countRuntimeImports(output)).toBeGreaterThan(0)
   })
 
-  it('error message includes the component name', () => {
-    expect(() => transform('const Card = (props) => <Other>x</Other>')).toThrow('Component "Card"')
+  it('warn call includes the component name', () => {
+    const output = transform('const Card = (props) => <Other>x</Other>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Card"/)
   })
 
-  it('error message includes the offending tag', () => {
-    expect(() => transform('const Card = (props) => <Other>x</Other>')).toThrow('<Other>')
+  it('warn call includes the offending tag', () => {
+    const output = transform('const Card = (props) => <Other>x</Other>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Other"/)
   })
 
-  it('fragment root throws with Fragment in message', () => {
-    expect(() => transform('const Card = (props) => <>x</>')).toThrow('Fragment')
+  it('fragment root injects warn with Fragment', () => {
+    const output = transform('const Card = (props) => <>x</>')
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Fragment"/)
   })
 })
 

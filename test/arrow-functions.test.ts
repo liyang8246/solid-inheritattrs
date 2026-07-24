@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countMergeClassCalls, countMergeStyleCalls, RUNTIME, transform } from './_helpers'
+import { countMergeClassCalls, countMergeStyleCalls, hasWarnCall, RUNTIME, transform } from './_helpers'
 
 // Arrow function components are the most common SolidJS component shape.
 // The babel plugin visits `ArrowFunctionExpression`, reads the props param
@@ -10,7 +10,7 @@ import { countMergeClassCalls, countMergeStyleCalls, RUNTIME, transform } from '
 // returns and control-flow shapes, statements-before-return, ternary/logical
 // return expressions, non-forwarded return shapes, declaration kinds
 // (const/let/var), exports, TypeScript param annotations, nested arrows,
-// skip rules, and compile-time errors for non-DOM roots.
+// skip rules, and warn injection for non-DOM roots.
 
 describe('expression body basics', () => {
   it('expression body — forwards class and style on a div', () => {
@@ -694,17 +694,16 @@ describe('skip rules', () => {
   })
 })
 
-describe('compile-time errors', () => {
-  it('fragment root — throws a descriptive error', () => {
-    expect(() =>
-      transform(`const Comp = (props) => <><div class="c">x</div></>`),
-    ).toThrow(/Fragment/)
+describe('non-DOM root warn injection', () => {
+  it('fragment root — injects warn with Fragment', () => {
+    const output = transform(`const Comp = (props) => <><div class="c">x</div></>`)
+    expect(hasWarnCall(output)).toBe(true)
+    expect(output).toMatch(/"Fragment"/)
   })
 
-  it('non-DOM (capitalized) root — throws a descriptive error', () => {
-    expect(() =>
-      transform(`const Comp = (props) => <Card class="c">{props.children}</Card>`),
-    ).toThrow(/non-DOM root element/)
+  it('non-DOM (capitalized) root — injects warn', () => {
+    const output = transform(`const Comp = (props) => <Card class="c">{props.children}</Card>`)
+    expect(hasWarnCall(output)).toBe(true)
   })
 })
 

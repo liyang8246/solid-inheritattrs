@@ -4,6 +4,21 @@
  */
 
 /**
+ * Warn when class/style is passed to a component with a non-DOM root.
+ * Injected by the Babel plugin into component function bodies.
+ * Gated by `process.env.NODE_ENV !== 'production'` at the call site
+ * (Vite replaces it at build time → tree-shaken in production).
+ */
+export function warnNonDomRoot(componentName: string, rootTag: string): void {
+  if (typeof console !== 'undefined' && console.warn) {
+    console.warn(
+      `[solid-inheritattrs] Component "${componentName}" has non-DOM root <${rootTag}>. `
+      + `class/style attributes cannot be forwarded and will be ignored.`,
+    )
+  }
+}
+
+/**
  * Merge two class values. Handles string, object (classList), and array forms.
  * Preserves Solid's reactivity by being called inside effects.
  */

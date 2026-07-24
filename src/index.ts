@@ -31,6 +31,9 @@ export function solidInheritAttrs(): Plugin {
       if (!/\.[jt]sx$/.test(id))
         return null
 
+      if (/[/\\]node_modules[/\\]/.test(id))
+        return null
+
       const isTSX = id.endsWith('.tsx') || id.endsWith('.ts')
 
       const result = transformSync(code, {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countMergeClassCalls, countMergeStyleCalls, RUNTIME, transform } from './_helpers'
+import { countMergeClassCalls, countMergeStyleCalls, hasWarnCall, RUNTIME, transform } from './_helpers'
 
 const mc = countMergeClassCalls
 const ms = countMergeStyleCalls
@@ -358,21 +358,27 @@ describe('named functions (FunctionDeclaration)', () => {
     expect(ms(out)).toBe(0)
   })
 
-  // --- Error cases: non-DOM roots throw (61-64) ---
+  // --- Warn cases: non-DOM roots (61-64) ---
 
-  it('61. throws when root is a non-DOM component', () => {
-    expect(() => transform(`function Card(props) { return <Show /> }`)).toThrow()
+  it('61. injects warn when root is a non-DOM component', () => {
+    const out = transform(`function Card(props) { return <Show /> }`)
+    expect(hasWarnCall(out)).toBe(true)
   })
 
-  it('62. throws when root is a fragment', () => {
-    expect(() => transform(`function Card(props) { return <>x</> }`)).toThrow()
+  it('62. injects warn when root is a fragment', () => {
+    const out = transform(`function Card(props) { return <>x</> }`)
+    expect(hasWarnCall(out)).toBe(true)
+    expect(out).toMatch(/"Fragment"/)
   })
 
-  it('63. throws when root is a member-expression component', () => {
-    expect(() => transform(`function Card(props) { return <Foo.Bar /> }`)).toThrow()
+  it('63. injects warn when root is a member-expression component', () => {
+    const out = transform(`function Card(props) { return <Foo.Bar /> }`)
+    expect(hasWarnCall(out)).toBe(true)
   })
 
-  it('64. throws when a ternary branch is a non-DOM component', () => {
-    expect(() => transform(`function Card(props) { return props.x ? <div /> : <Show /> }`)).toThrow()
+  it('64. does not warn when a ternary branch mixes DOM and non-DOM', () => {
+    const out = transform(`function Card(props) { return props.x ? <div /> : <Show /> }`)
+    expect(hasWarnCall(out)).toBe(false)
+    expect(mc(out)).toBeGreaterThan(0)
   })
 })
