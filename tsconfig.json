@@ -8,6 +8,8 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
     "noEmit": true
   },
   "include": ["src/**/*", "test/**/*", "*.config.ts", "eslint.config.mjs"],

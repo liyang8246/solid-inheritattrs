@@ -8,6 +8,7 @@ export default antfu({
     quotes: 'single',
   },
   typescript: true,
+  jsx: true,
   jsonc: false,
   yaml: false,
 })

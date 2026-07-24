@@ -1,5 +1,8 @@
 import { types as t } from '@babel/core'
-import traverse from '@babel/traverse'
+import _traverse from '@babel/traverse'
+
+// ESM/CJS interop: when bundled by Vite, the default import may be wrapped
+const traverse = (typeof _traverse === 'function' ? _traverse : (_traverse as any).default) as typeof import('@babel/traverse').default
 
 export function hasSpreadAttribute(element: t.JSXElement): boolean {
   return element.openingElement.attributes.some(attr => t.isJSXSpreadAttribute(attr))
